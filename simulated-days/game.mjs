@@ -281,6 +281,30 @@ export function purchaseFurniture(state, itemId) {
   return { ok: true, state: next, message };
 }
 
+export const TIME_PRESETS = Object.freeze([
+  Object.freeze({ id: 'morning', label: '清晨', weatherText: '晴日晨光', minute: 9 * 60 }),
+  Object.freeze({ id: 'afternoon', label: '午后', weatherText: '晴日午后', minute: 14 * 60 }),
+  Object.freeze({ id: 'dusk', label: '傍晚', weatherText: '温柔暮色', minute: 17 * 60 + 45 }),
+  Object.freeze({ id: 'night', label: '夜晚', weatherText: '暖灯夜色', minute: 21 * 60 }),
+]);
+
+export function setTimeOfDay(state, minute) {
+  if (!Number.isFinite(minute)) return { ok: false, state, message: '无效的时间点。' };
+  const normalizedMinute = ((Math.round(minute) % 1440) + 1440) % 1440;
+  const hour = Math.floor(normalizedMinute / 60);
+  const min = normalizedMinute % 60;
+  const timeStr = `${String(hour).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
+  const periodLabel = hour >= 19 || hour < 6
+    ? '暖灯夜色'
+    : hour >= 16.5
+      ? '温柔暮色'
+      : hour >= 11.5
+        ? '晴日午后'
+        : '晴日晨光';
+  const next = { ...normalizeState(state), minute: normalizedMinute };
+  return { ok: true, state: next, message: `已切换时间至 ${timeStr} · ${periodLabel}` };
+}
+
 export function moveFurniture(state, itemId, x, z) {
   if (!state.furniture[itemId]) return { ok: false, state, message: '家里还没有这件家具。' };
   if (!Number.isInteger(x) || !Number.isInteger(z) || x < 0 || x > 4 || z < 0 || z > 4) {

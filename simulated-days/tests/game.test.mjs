@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  TIME_PRESETS,
   createInitialState,
   performAction,
   purchaseFurniture,
   moveFurniture,
+  setTimeOfDay,
   loadState,
   saveState,
   getActionAvailability,
@@ -181,4 +183,19 @@ test('连续执行日常动作会逐步将时间推进到傍晚与夜晚时段',
     state = res.state;
   }
   assert.ok(state.minute >= 19 * 60, `多次互动后应进入夜晚时段，当前分钟=${state.minute}`);
+});
+
+test('切换时间点可自由切换清晨、午后、傍晚与夜晚且不消耗状态或重置当日进度', () => {
+  const initial = performAction(createInitialState(), 'paint').state;
+  assert.equal(TIME_PRESETS.length, 4);
+  for (const preset of TIME_PRESETS) {
+    const res = setTimeOfDay(initial, preset.minute);
+    assert.equal(res.ok, true);
+    assert.equal(res.state.minute, preset.minute);
+    assert.equal(res.state.day, initial.day);
+    assert.deepEqual(res.state.needs, initial.needs);
+    assert.equal(res.state.scene.painting, true);
+    assert.match(res.message, new RegExp(preset.weatherText));
+  }
+  assert.equal(setTimeOfDay(initial, Number.NaN).ok, false);
 });

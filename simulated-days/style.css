@@ -475,11 +475,11 @@ small {
   border-radius:25px;
   overflow:hidden;
   box-shadow:0 12px 45px #8b739012;
-  background:radial-gradient(circle at 60% 27%,#fff7e9 0,#f3edf0 45%,#e9e5ef 100%);
+  background:radial-gradient(circle at 60% 27%,#f4ece2 0,#ebe2ea 48%,#dfd8e7 100%);
   transition:background .6s ease
 }
 .room-view[data-period="dusk"] {
-  background:radial-gradient(circle at 60% 27%,#ffd8b8 0,#e5cce0 48%,#c4b8da 100%)
+  background:radial-gradient(circle at 60% 27%,#f0c6a8 0,#d9bed4 48%,#b6aacf 100%)
 }
 .room-view[data-period="night"] {
   background:radial-gradient(circle at 58% 24%,#2c3154 0,#1f233e 54%,#15172b 100%)
@@ -505,11 +505,26 @@ small {
   border-color:#ffffff24;
   color:#f2ecf8
 }
+.room-view[data-period="night"] .time-switcher {
+  background:#2d2842eb;
+  border-color:#ffffff24
+}
+.room-view[data-period="night"] .time-switcher button {
+  color:#cfc5de
+}
+.room-view[data-period="night"] .time-switcher button:hover {
+  background:#ffffff18;
+  color:#fff
+}
+.room-view[data-period="night"] .time-switcher button.active {
+  background:#9a82ba;
+  color:#fff
+}
 .room-view:before {
   content:'';
   position:absolute;
   inset:0;
-  background:radial-gradient(ellipse at 55% 38%,#fffefa9c,transparent 62%);
+  background:radial-gradient(ellipse at 55% 38%,#fffefa42,transparent 62%);
   pointer-events:none
 }
 .room-view:after {
@@ -561,6 +576,42 @@ small {
   align-items:center;
   gap:6px;
   color:#aa8759
+}
+.scene-time-bar {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  pointer-events:auto
+}
+.time-switcher {
+  display:flex;
+  align-items:center;
+  gap:2px;
+  padding:4px;
+  border-radius:12px;
+  background:#fffdf7e6;
+  border:1px solid #fff;
+  box-shadow:0 5px 20px #67576a19;
+  backdrop-filter:blur(12px)
+}
+.time-switcher button {
+  border:0;
+  background:transparent;
+  color:#796a84;
+  border-radius:8px;
+  padding:5px 9px;
+  font-size:11px;
+  font-weight:700;
+  line-height:1.1;
+  transition:background .18s,color .18s
+}
+.time-switcher button:hover {
+  background:#efe8f4;
+  color:#513f63
+}
+.time-switcher button.active {
+  background:#81699a;
+  color:#fff
 }
 .weather-pill svg {
   width:15px;
@@ -931,6 +982,20 @@ small {
   position:relative;
   z-index:1
 }
+.miri-portrait svg[hidden],.portrait-standee[hidden] {
+  display:none
+}
+.portrait-standee {
+  position:relative;
+  z-index:1;
+  width:196px;
+  height:148px;
+  object-fit:cover;
+  object-position:center 2%;
+  filter:drop-shadow(0 6px 12px #5e4b7029);
+  pointer-events:none;
+  user-select:none
+}
 .portrait-sun {
   position:absolute;
   right:26px;
@@ -985,6 +1050,41 @@ small {
   line-height:1.65;
   color:#9b9299;
   margin:0 8px
+}
+.character-actions {
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin:11px 8px 0;
+  padding-top:10px;
+  border-top:1px dashed #eee4eb
+}
+.char-btn {
+  border:0;
+  border-radius:9px;
+  background:#f2edf6;
+  color:#6c5782;
+  font-size:10px;
+  font-weight:700;
+  padding:5px 9px;
+  transition:background .2s,color .2s
+}
+.char-btn:hover {
+  background:#e4d9ee;
+  color:#4f3c63
+}
+.char-btn.primary {
+  background:#81699a;
+  color:#fff
+}
+.char-btn.primary:hover {
+  background:#705889
+}
+.char-btn[hidden] {
+  display:none
+}
+.map-pin b {
+  font-weight:inherit
 }
 .panel-section-heading {
   margin:27px 1px 13px;
@@ -1668,6 +1768,16 @@ small {
     width:110px;
     height:85px
   }
+  .portrait-standee {
+    width:96px;
+    height:90px;
+    object-position:center 5%
+  }
+  .character-actions {
+    grid-column:1/-1;
+    margin:8px 0 0;
+    padding-top:8px
+  }
   .portrait-sun {
     right:5px;
     top:10px;
@@ -1702,6 +1812,13 @@ small {
     display:none
   }
   .weather-pill {
+    display:none
+  }
+  .time-switcher {
+    padding:3px
+  }
+  .time-switcher button {
+    padding:4px 7px;
     font-size:10px
   }
   .hotspot {

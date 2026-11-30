@@ -4,13 +4,15 @@ import { ROOM_FLOOR_Y, addBox, buildBedFrame, buildBookcase, buildShowerEnclosur
 import {
   ACTIONS,
   CATALOG,
+  TIME_PRESETS,
   loadState,
   saveState,
   performAction,
   purchaseFurniture,
   moveFurniture,
+  setTimeOfDay,
   getActionAvailability,
-} from './game.mjs?v=5';
+} from './game.mjs?v=6';
 import {
   createCharacterController,
   INTERACTION_STAGES,
@@ -21,6 +23,15 @@ import {
 import { createMusicPlayer } from './music.mjs?v=3';
 import { createActivitySfx } from './sfx.mjs?v=4';
 import { pickNeighborDialogue } from './dialogues.mjs?v=1';
+import {
+  loadCharacterPrefs,
+  saveCharacterPrefs,
+  getActiveCharacterProfile,
+  computeStandeePlaneSize,
+  computeStandeeBillboardYaw,
+  computeStandeeFlipX,
+  computeStandeeTransform,
+} from './character.mjs?v=2';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -39,6 +50,11 @@ const lastDialogueByNeighbor = {};
 let scene, camera, renderer, controls, roomGroup, movableGroup, miri, floor;
 let wallBack, wallLeft;
 let miriRig = null;
+let standeeRig = null;
+let characterPrefs = loadCharacterPrefs(stateStore);
+let standeeFlip = 1;
+let standeeCurrentFlip = 1;
+const standeeTintTarget = new THREE.Color(0xffffff);
 const movableNodes = new Map();
 const buildFloorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.06);
 const buildPlaneHit = new THREE.Vector3();
@@ -98,28 +114,28 @@ let clockTargetTotal = state.day * 1440 + state.minute;
 const atmosphereTarget = {
   period: 'morning',
   weatherText: '晴日晨光',
-  sunColor: new THREE.Color(0xffe6b4),
-  sunIntensity: 3.15,
+  sunColor: new THREE.Color(0xffe4b8),
+  sunIntensity: 1.72,
   sunPos: new THREE.Vector3(-4, 10, 7),
-  ambSky: new THREE.Color(0xfff4df),
-  ambGround: new THREE.Color(0xbaa8c6),
-  ambIntensity: 2.45,
-  fillIntensity: 1.1,
+  ambSky: new THREE.Color(0xf6ebd8),
+  ambGround: new THREE.Color(0x9b8ca9),
+  ambIntensity: 1.32,
+  fillIntensity: 0.58,
   indoorGlow: 0,
-  exposure: 1.75,
+  exposure: 1.18,
   sunOpacity: 1,
   moonOpacity: 0,
 };
 const atmosphereCurrent = {
-  sunColor: new THREE.Color(0xffe6b4),
-  sunIntensity: 3.15,
+  sunColor: new THREE.Color(0xffe4b8),
+  sunIntensity: 1.72,
   sunPos: new THREE.Vector3(-4, 10, 7),
-  ambSky: new THREE.Color(0xfff4df),
-  ambGround: new THREE.Color(0xbaa8c6),
-  ambIntensity: 2.45,
-  fillIntensity: 1.1,
+  ambSky: new THREE.Color(0xf6ebd8),
+  ambGround: new THREE.Color(0x9b8ca9),
+  ambIntensity: 1.32,
+  fillIntensity: 0.58,
   indoorGlow: 0,
-  exposure: 1.75,
+  exposure: 1.18,
   sunOpacity: 1,
   moonOpacity: 0,
 };
@@ -501,40 +517,42 @@ function updateAtmosphere(minute, immediate = false) {
   const hour = minute / 60;
   let period = 'morning';
   let weatherText = '晴日晨光';
-  let sunColorHex = 0xffe6b4;
-  let sunIntensity = 3.15;
+  let sunColorHex = 0xffe4b8;
+  let sunIntensity = 1.72;
   let sunPos = [-4, 10, 7];
-  let ambSkyHex = 0xfff4df;
-  let ambGroundHex = 0xbaa8c6;
-  let ambIntensity = 2.45;
-  let fillIntensity = 1.1;
+  let ambSkyHex = 0xf6ebd8;
+  let ambGroundHex = 0x9b8ca9;
+  let ambIntensity = 1.32;
+  let fillIntensity = 0.58;
   let indoorGlow = 0;
-  let exposure = 1.75;
+  let exposure = 1.18;
   let sunOpacity = 1;
   let moonOpacity = 0;
 
   if (hour >= 11.5 && hour < 16.5) {
     period = 'afternoon';
     weatherText = '晴日午后';
-    sunColorHex = 0xfff1cf;
-    sunIntensity = 3.3;
+    sunColorHex = 0xffebc2;
+    sunIntensity = 1.85;
     sunPos = [-1.5, 11.5, 6.5];
-    ambSkyHex = 0xfff8eb;
-    ambGroundHex = 0xc3b3cc;
-    ambIntensity = 2.55;
+    ambSkyHex = 0xf7eee0;
+    ambGroundHex = 0xa494b2;
+    ambIntensity = 1.38;
+    fillIntensity = 0.6;
+    exposure = 1.22;
   } else if (hour >= 16.5 && hour < 19) {
     period = 'dusk';
     weatherText = '温柔暮色';
     const duskT = Math.min(1, Math.max(0, (hour - 16.5) / 2.5));
     sunColorHex = 0xff9f68;
-    sunIntensity = 2.25 - duskT * 0.75;
+    sunIntensity = 1.55 - duskT * 0.55;
     sunPos = [5.5, 6.2 - duskT * 1.5, 7.5];
-    ambSkyHex = 0xf5c8b8;
-    ambGroundHex = 0x7e6d96;
-    ambIntensity = 1.7 - duskT * 0.45;
-    fillIntensity = 0.95;
-    indoorGlow = 0.45 + duskT * 0.45;
-    exposure = 1.62 - duskT * 0.14;
+    ambSkyHex = 0xedc2b3;
+    ambGroundHex = 0x76668f;
+    ambIntensity = 1.18 - duskT * 0.3;
+    fillIntensity = 0.56;
+    indoorGlow = 0.5 + duskT * 0.45;
+    exposure = 1.16 - duskT * 0.06;
     sunOpacity = 1 - duskT * 0.7;
     moonOpacity = duskT * 0.55;
   } else if (hour >= 19 || hour < 6) {
@@ -545,10 +563,10 @@ function updateAtmosphere(minute, immediate = false) {
     sunPos = [3.5, 9.5, 6];
     ambSkyHex = 0x4f5a8a;
     ambGroundHex = 0x2b2842;
-    ambIntensity = 0.78;
-    fillIntensity = 0.42;
+    ambIntensity = 0.76;
+    fillIntensity = 0.4;
     indoorGlow = 1.0;
-    exposure = 1.38;
+    exposure = 1.32;
     sunOpacity = 0;
     moonOpacity = 1;
   }
@@ -571,6 +589,11 @@ function updateAtmosphere(minute, immediate = false) {
   if (roomView) roomView.dataset.period = period;
   const weatherPill = $('#weather-text');
   if (weatherPill) weatherPill.textContent = weatherText;
+  $$('#time-switcher [data-time-period]').forEach(button => {
+    const active = button.dataset.timePeriod === period;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
   music.setPeriod(period);
 
   if (immediate || isReducedMotion()) {
@@ -647,6 +670,15 @@ function applyAtmosphereStep(factor) {
   for (const star of sceneRefs.skyStars) {
     star.visible = c.moonOpacity > 0.25;
     star.material.opacity = Math.max(0, (c.moonOpacity - 0.25) / 0.75) * 0.85;
+  }
+  if (standeeRig?.material) {
+    const tintHex = atmosphereTarget.period === 'night'
+      ? 0xdcd6ee
+      : atmosphereTarget.period === 'dusk'
+        ? 0xffeadc
+        : 0xffffff;
+    standeeTintTarget.setHex(tintHex);
+    standeeRig.material.color.lerp(standeeTintTarget, factor);
   }
 }
 
@@ -1240,10 +1272,58 @@ function buildPlacementGuides() {
   sceneRefs.buildCursorRing = cursorRing;
 }
 
+function makeStandeeShadowTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const grad = ctx.createRadialGradient(64, 64, 10, 64, 64, 60);
+  grad.addColorStop(0, 'rgba(72, 58, 86, 0.34)');
+  grad.addColorStop(0.55, 'rgba(72, 58, 86, 0.16)');
+  grad.addColorStop(1, 'rgba(72, 58, 86, 0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function loadStandeeTexture(src) {
+  if (!standeeRig || !src || standeeRig.src === src) return;
+  standeeRig.src = src;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    if (!standeeRig || standeeRig.src !== src) return;
+    const tex = new THREE.Texture(img);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = renderer?.capabilities?.getMaxAnisotropy ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1;
+    tex.needsUpdate = true;
+
+    const prevTex = standeeRig.texture;
+    standeeRig.texture = tex;
+    standeeRig.material.map = tex;
+    standeeRig.material.needsUpdate = true;
+    if (prevTex) prevTex.dispose();
+
+    const size = computeStandeePlaneSize(img.naturalWidth, img.naturalHeight, 2.12);
+    const nextGeo = new THREE.PlaneGeometry(size.width, size.height);
+    const prevGeo = standeeRig.mesh.geometry;
+    standeeRig.mesh.geometry = nextGeo;
+    standeeRig.mesh.position.y = size.height / 2;
+    if (prevGeo) prevGeo.dispose();
+  };
+  img.src = src;
+}
+
 function createMiri() {
   miri = group(roomGroup, -.2, 0, .2);
   miri.userData.miri = true;
-  const poseGroup = group(miri, 0, 0, 0);
+  const miri3dRoot = group(miri, 0, 0, 0);
+  const poseGroup = group(miri3dRoot, 0, 0, 0);
 
   const skin = new THREE.MeshStandardMaterial({ color: 0xf3cab4, roughness: .78 });
   const hair = new THREE.MeshStandardMaterial({ color: 0x423548, roughness: .72 });
@@ -1443,31 +1523,100 @@ function createMiri() {
     eyes,
     props: { ladle, brush, cup, fork, book },
   };
+
+  // 2.5D full-body anime standee rig (default mode: Chihaya Anon / custom PNG)
+  const standeeRoot = group(miri, 0, 0, 0);
+  const standeeShadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.54, 28),
+    new THREE.MeshBasicMaterial({
+      map: makeStandeeShadowTexture(),
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+  standeeShadow.rotation.x = -Math.PI / 2;
+  standeeShadow.position.set(0, 0.072, 0);
+  standeeRoot.add(standeeShadow);
+
+  const standeePivot = group(standeeRoot, 0, 0.06, 0);
+  const standeeMat = new THREE.MeshBasicMaterial({
+    color: 0xffffff,
+    transparent: true,
+    alphaTest: 0.12,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const standeeMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.79, 2.12), standeeMat);
+  standeeMesh.position.set(0, 1.06, 0);
+  standeeMesh.userData.miri = true;
+  standeePivot.add(standeeMesh);
+
+  standeeRig = {
+    root: standeeRoot,
+    miri3dRoot,
+    pivot: standeePivot,
+    mesh: standeeMesh,
+    material: standeeMat,
+    shadow: standeeShadow,
+    texture: null,
+    src: '',
+  };
+  applyCharacterAppearance();
 }
 
-function applyMiriPose(pose) {
+function applyMiriPose(pose, dt = 0.016) {
   if (!miri || !miriRig) return;
   miri.position.set(pose.x, pose.y, pose.z);
-  miri.rotation.y = pose.yaw;
 
-  miriRig.poseGroup.position.set(0, pose.posePosY, pose.posePosZ);
-  miriRig.poseGroup.rotation.set(pose.poseRotX, 0, pose.poseRotZ);
+  if (characterPrefs.mode === 'sprite' && standeeRig) {
+    miri.rotation.y = 0;
+    const tf = computeStandeeTransform(pose, isReducedMotion() ? 0 : performance.now() / 1000);
+    if (tf.lying) {
+      standeeRig.pivot.rotation.set(tf.rotX, 0, 0);
+      standeeRig.pivot.position.set(0, tf.offsetY, tf.offsetZ);
+      standeeRig.mesh.scale.set(1, tf.scaleYMul, 1);
+      standeeRig.shadow.visible = false;
+    } else {
+      const billboardYaw = camera
+        ? computeStandeeBillboardYaw(pose.x, pose.z, camera.position.x, camera.position.z)
+        : 0;
+      if (camera) {
+        const e = camera.matrixWorld.elements;
+        standeeFlip = computeStandeeFlipX(pose.yaw, e[0], e[2], standeeFlip);
+      }
+      const flipLerp = isReducedMotion() ? 1 : Math.min(1, dt * 15);
+      standeeCurrentFlip += (standeeFlip - standeeCurrentFlip) * flipLerp;
+      const safeFlip = Math.abs(standeeCurrentFlip) < 0.08 ? (standeeFlip >= 0 ? 0.08 : -0.08) : standeeCurrentFlip;
 
-  miriRig.leftLegPivot.rotation.set(pose.leftLegRotX, 0, pose.leftLegRotZ);
-  miriRig.rightLegPivot.rotation.set(pose.rightLegRotX, 0, pose.rightLegRotZ);
+      standeeRig.pivot.rotation.set(0, billboardYaw, isReducedMotion() ? 0 : tf.rotZ);
+      standeeRig.pivot.position.set(0, 0.06 + (isReducedMotion() ? 0 : tf.offsetY), 0);
+      standeeRig.mesh.scale.set(safeFlip * tf.scaleXMul, isReducedMotion() ? 1 : tf.scaleYMul, 1);
+      standeeRig.shadow.visible = tf.shadowVisible;
+      const shadowScale = Math.max(0.75, 1 - tf.offsetY * 1.1);
+      standeeRig.shadow.scale.setScalar(shadowScale);
+    }
+  } else {
+    miri.rotation.y = pose.yaw;
 
-  miriRig.torsoPivot.rotation.set(pose.torsoRotX, pose.torsoRotY, pose.torsoRotZ);
-  miriRig.headPivot.rotation.set(pose.headRotX, pose.headRotY, pose.headRotZ);
+    miriRig.poseGroup.position.set(0, pose.posePosY, pose.posePosZ);
+    miriRig.poseGroup.rotation.set(pose.poseRotX, 0, pose.poseRotZ);
 
-  miriRig.leftArmPivot.rotation.set(pose.leftArmRotX, pose.leftArmRotY, pose.leftArmRotZ);
-  miriRig.rightArmPivot.rotation.set(pose.rightArmRotX, pose.rightArmRotY, pose.rightArmRotZ);
+    miriRig.leftLegPivot.rotation.set(pose.leftLegRotX, 0, pose.leftLegRotZ);
+    miriRig.rightLegPivot.rotation.set(pose.rightLegRotX, 0, pose.rightLegRotZ);
 
-  for (const eye of miriRig.eyes) {
-    eye.scale.y = pose.eyeScaleY;
-    if (eye.children[1]) eye.children[1].visible = pose.eyeScaleY >= 0.4;
-  }
-  for (const [key, node] of Object.entries(miriRig.props)) {
-    node.visible = pose.prop === key;
+    miriRig.torsoPivot.rotation.set(pose.torsoRotX, pose.torsoRotY, pose.torsoRotZ);
+    miriRig.headPivot.rotation.set(pose.headRotX, pose.headRotY, pose.headRotZ);
+
+    miriRig.leftArmPivot.rotation.set(pose.leftArmRotX, pose.leftArmRotY, pose.leftArmRotZ);
+    miriRig.rightArmPivot.rotation.set(pose.rightArmRotX, pose.rightArmRotY, pose.rightArmRotZ);
+
+    for (const eye of miriRig.eyes) {
+      eye.scale.y = pose.eyeScaleY;
+      if (eye.children[1]) eye.children[1].visible = pose.eyeScaleY >= 0.4;
+    }
+    for (const [key, node] of Object.entries(miriRig.props)) {
+      node.visible = pose.prop === key;
+    }
   }
   updateBedBlanket(pose);
   if (sceneRefs.bedEyeMask) {
@@ -1562,10 +1711,10 @@ function initScene() {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.75;
-  sceneRefs.ambientLight = new THREE.HemisphereLight(0xfff4df, 0xbaa8c6, 2.5);
+  renderer.toneMappingExposure = 1.18;
+  sceneRefs.ambientLight = new THREE.HemisphereLight(0xf6ebd8, 0x9b8ca9, 1.32);
   scene.add(sceneRefs.ambientLight);
-  sceneRefs.sunLight = new THREE.DirectionalLight(0xffe6b4, 3.2);
+  sceneRefs.sunLight = new THREE.DirectionalLight(0xffe4b8, 1.72);
   sceneRefs.sunLight.position.set(-4, 10, 7);
   sceneRefs.sunLight.castShadow = true;
   sceneRefs.sunLight.shadow.mapSize.set(2048, 2048);
@@ -1575,7 +1724,7 @@ function initScene() {
   sceneRefs.sunLight.shadow.camera.bottom = -12;
   sceneRefs.sunLight.shadow.bias = -.0003;
   scene.add(sceneRefs.sunLight);
-  sceneRefs.fillLight = new THREE.DirectionalLight(0xd8d5f3, 1.1);
+  sceneRefs.fillLight = new THREE.DirectionalLight(0xd8d5f3, 0.58);
   sceneRefs.fillLight.position.set(7, 5, -6);
   scene.add(sceneRefs.fillLight);
 
@@ -1734,7 +1883,8 @@ function initScene() {
         if (mode === 'life' && object.userData.miri && miriCtrl.state.phase === 'idle') {
           miriCtrl.triggerReaction('wave');
           music.playCue('wave');
-          toast('Miri 朝你挥了挥手。');
+          const profile = getActiveCharacterProfile(characterPrefs);
+          toast(`${profile.shortName}朝你挥了挥手。`);
           return;
         }
         if (mode === 'life' && object.userData.clock) {
@@ -1815,7 +1965,7 @@ function initScene() {
       }
     }
 
-    applyMiriPose(pose);
+    applyMiriPose(pose, dt);
     updateParticles(dt, mode === 'life' ? pose.effect : null, pose);
     const activeSound = mode === 'life'
       ? (pose.effect || (miriCtrl.state.phase === 'walk' ? 'walk' : null))
@@ -1852,13 +2002,15 @@ function initScene() {
         if (star.visible) star.scale.setScalar(0.85 + Math.sin(now * 0.004 + i * 1.4) * 0.25);
       }
     }
-    if (clockDisplayTotal < clockTargetTotal) {
+    if (Math.abs(clockTargetTotal - clockDisplayTotal) > 0.25) {
       if (isReducedMotion()) {
         clockDisplayTotal = clockTargetTotal;
       } else {
         const diff = clockTargetTotal - clockDisplayTotal;
-        const step = Math.max(85, diff * 2.8) * dt;
-        clockDisplayTotal = Math.min(clockTargetTotal, clockDisplayTotal + step);
+        const step = Math.max(95, Math.abs(diff) * 3.2) * dt;
+        clockDisplayTotal = Math.abs(diff) <= step
+          ? clockTargetTotal
+          : clockDisplayTotal + Math.sign(diff) * step;
       }
       updateClockHands(clockDisplayTotal);
     }
@@ -2043,6 +2195,11 @@ function showChatDialogue(neighborId, { gainedNote = '', playSound = true } = {}
     pin.classList.add('pulse');
   }
 
+  const profile = getActiveCharacterProfile(characterPrefs);
+  const spokenLine = profile.mode === 'sprite'
+    ? dialogue.neighborLine.replace(/Miri/g, profile.replyName)
+    : dialogue.neighborLine;
+
   box.innerHTML = `
     <button class="close-card" type="button" aria-label="关闭聊天内容">×</button>
     <div class="chat-dialogue-head">
@@ -2050,8 +2207,8 @@ function showChatDialogue(neighborId, { gainedNote = '', playSound = true } = {}
       <span class="chat-dialogue-meta"><strong>${escapeHtml(person.name)}</strong><small>${escapeHtml(person.place)}</small></span>
       <span class="chat-dialogue-mood">${escapeHtml(dialogue.mood)}</span>
     </div>
-    <p class="chat-dialogue-line">「${escapeHtml(dialogue.neighborLine)}」</p>
-    <div class="chat-dialogue-reply"><strong>Miri：</strong><span>${escapeHtml(dialogue.miriReply)}</span></div>
+    <p class="chat-dialogue-line">「${escapeHtml(spokenLine)}」</p>
+    <div class="chat-dialogue-reply"><strong>${escapeHtml(profile.replyName)}：</strong><span>${escapeHtml(dialogue.miriReply)}</span></div>
     <div class="chat-dialogue-foot">
       <span class="chat-dialogue-hint">${escapeHtml(gainedNote || '紫蓝巷的街角闲聊')}</span>
       <button class="chat-dialogue-more" type="button">换个话题</button>
@@ -2142,7 +2299,7 @@ function flushPendingAction(animateProp = true) {
 function takeAction(id, neighbor) {
   music.unlockAudio?.().catch(() => {});
   if (pendingAction && pendingAction.id === id) {
-    toast('Miri 正在进行这项动作，请稍候。');
+    toast(`${getActiveCharacterProfile(characterPrefs).shortName}正在进行这项动作，请稍候。`);
     return;
   }
   if (pendingAction?.started) {
@@ -2334,7 +2491,10 @@ function setMode(next) {
       miriCtrl.triggerReaction('wave');
     }
   }
-  $('#room-message').textContent = next === 'build' ? '点击或拖动家具即可跟随鼠标移动，点击地板放下。' : '拖动旋转房间，滚轮缩放。点击家具，与 Miri 一起生活。';
+  const charName = getActiveCharacterProfile(characterPrefs).shortName;
+  $('#room-message').textContent = next === 'build'
+    ? '点击或拖动家具即可跟随鼠标移动，点击地板放下。'
+    : `拖动旋转房间，滚轮缩放。点击家具，与${charName}一起生活。`;
   if (next !== 'community') setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
 }
 
@@ -2353,6 +2513,19 @@ $('#rotate-right').addEventListener('click', () => { controls.rotateLeft(-Math.P
 $('#reset-view').addEventListener('click', () => { camera.position.set(13, 11, 15); controls.target.set(0, 1.1, 0); camera.zoom = 1; camera.updateProjectionMatrix(); controls.update(); });
 $('#zoom-in').addEventListener('click', () => { camera.zoom = Math.min(1.75, camera.zoom + .15); camera.updateProjectionMatrix(); });
 $('#zoom-out').addEventListener('click', () => { camera.zoom = Math.max(.64, camera.zoom - .15); camera.updateProjectionMatrix(); });
+$$('#time-switcher [data-time-period]').forEach(button => button.addEventListener('click', () => {
+  const preset = TIME_PRESETS.find(item => item.id === button.dataset.timePeriod);
+  if (!preset) return;
+  if (pendingAction?.started) flushPendingAction(false);
+  const result = setTimeOfDay(state, preset.minute);
+  if (result.ok) {
+    state = result.state;
+    render();
+    persist();
+    music.playCue('select');
+    toast(result.message);
+  }
+}));
 
 function syncMusicUI(musicState) {
   const control = $('#music-control');
@@ -2402,5 +2575,123 @@ function initMusicControls() {
   music.bindAutoStart(window);
 }
 
-try { initScene(); render(); persist(); updateSelectedNeighbor(); initMusicControls(); }
+function applyCharacterAppearance() {
+  const profile = getActiveCharacterProfile(characterPrefs);
+  if (standeeRig) {
+    const useSprite = profile.mode === 'sprite';
+    standeeRig.root.visible = useSprite;
+    standeeRig.miri3dRoot.visible = !useSprite;
+    if (useSprite) {
+      loadStandeeTexture(profile.imageSrc);
+    }
+  }
+  syncCharacterUI(profile);
+}
+
+function syncCharacterUI(profile = getActiveCharacterProfile(characterPrefs)) {
+  const isSprite = profile.mode === 'sprite';
+  const img = $('#character-portrait-img');
+  const svg = $('#miri-portrait-svg');
+  const kicker = $('#character-kicker');
+  const heading = $('#character-heading');
+  const bio = $('#character-bio');
+  const modeBtn = $('#character-mode-btn');
+  const resetImgBtn = $('#character-reset-img-btn');
+  const homePinLabel = $('#pin-home-label');
+
+  if (img) {
+    img.hidden = !isSprite;
+    if (isSprite && img.getAttribute('src') !== profile.imageSrc) {
+      img.src = profile.imageSrc;
+    }
+    img.alt = `${profile.cnName}全身立绘`;
+  }
+  if (svg) svg.toggleAttribute('hidden', isSprite);
+  if (kicker) kicker.textContent = profile.kicker;
+  if (heading) heading.innerHTML = `${escapeHtml(profile.name)} <span>${escapeHtml(profile.cnName)}</span>`;
+  if (bio) bio.textContent = profile.bio;
+  if (modeBtn) modeBtn.textContent = isSprite ? '还原 3D Miri' : '切换千早爱音';
+  if (resetImgBtn) resetImgBtn.hidden = !(isSprite && profile.hasCustomImage);
+  if (homePinLabel) homePinLabel.textContent = profile.homeLabel;
+  if (mode === 'life') {
+    const roomMsg = $('#room-message');
+    if (roomMsg) roomMsg.textContent = `拖动旋转房间，滚轮缩放。点击家具，与${profile.shortName}一起生活。`;
+  }
+}
+
+function resizeUploadedStandee(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('文件读取失败'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('无法解析该图片文件'));
+      img.onload = () => {
+        const maxH = 960;
+        const maxW = 960;
+        const scale = Math.min(1, maxH / Math.max(1, img.naturalHeight), maxW / Math.max(1, img.naturalWidth));
+        const w = Math.max(1, Math.round(img.naturalWidth * scale));
+        const h = Math.max(1, Math.round(img.naturalHeight * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function initCharacterControls() {
+  const uploadBtn = $('#character-upload-btn');
+  const fileInput = $('#character-file');
+  const modeBtn = $('#character-mode-btn');
+  const resetImgBtn = $('#character-reset-img-btn');
+
+  uploadBtn?.addEventListener('click', () => {
+    fileInput?.click();
+  });
+
+  fileInput?.addEventListener('change', async event => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await resizeUploadedStandee(file);
+      characterPrefs = { mode: 'sprite', customImage: dataUrl };
+      const saved = saveCharacterPrefs(stateStore, characterPrefs);
+      applyCharacterAppearance();
+      music.playCue('reward');
+      toast(saved ? '已换上你的自定义全身立绘！' : '立绘已应用（图片体积较大，刷新后需重新上传）');
+    } catch {
+      music.playCue('oops');
+      toast('图片加载失败，请选择透明背景 PNG 或常见图片格式。');
+    }
+  });
+
+  resetImgBtn?.addEventListener('click', () => {
+    characterPrefs = { ...characterPrefs, mode: 'sprite', customImage: null };
+    saveCharacterPrefs(stateStore, characterPrefs);
+    applyCharacterAppearance();
+    music.playCue('select');
+    toast('已恢复默认粉发少女立绘。');
+  });
+
+  modeBtn?.addEventListener('click', () => {
+    const nextMode = characterPrefs.mode === 'sprite' ? 'miri3d' : 'sprite';
+    characterPrefs = { ...characterPrefs, mode: nextMode };
+    saveCharacterPrefs(stateStore, characterPrefs);
+    applyCharacterAppearance();
+    music.playCue('select');
+    toast(nextMode === 'sprite' ? '已切换为 2.5D 全身立绘（千早爱音）。' : '已还原为原版 3D Miri。');
+  });
+
+  applyCharacterAppearance();
+}
+
+try { initScene(); render(); persist(); updateSelectedNeighbor(); initMusicControls(); initCharacterControls(); }
 catch (error) { console.error(error); $('#error').hidden = false; }
