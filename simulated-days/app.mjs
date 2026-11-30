@@ -18,6 +18,9 @@ import {
   computeAnchoredCardPosition,
   clampAndSnapBuildPoint,
 } from './motion.mjs?v=7';
+import { createMusicPlayer } from './music.mjs?v=3';
+import { createActivitySfx } from './sfx.mjs?v=4';
+import { pickNeighborDialogue } from './dialogues.mjs?v=1';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -32,6 +35,7 @@ let movingFurniture = null;
 let draggingFurniture = false;
 let selectedNeighbor = 'nora';
 let pendingChatWave = false;
+const lastDialogueByNeighbor = {};
 let scene, camera, renderer, controls, roomGroup, movableGroup, miri, floor;
 let wallBack, wallLeft;
 let miriRig = null;
@@ -125,6 +129,8 @@ const pointer = new THREE.Vector2();
 const markers = [];
 const interactiveModels = new Map();
 const miriCtrl = createCharacterController(-0.2, 0.2);
+const music = createMusicPlayer({ storage: stateStore, onChange: syncMusicUI });
+const activitySfx = createActivitySfx(music);
 const reducedMotionQuery = typeof window !== 'undefined' && window.matchMedia
   ? window.matchMedia('(prefers-reduced-motion: reduce)')
   : { matches: false };
@@ -565,6 +571,7 @@ function updateAtmosphere(minute, immediate = false) {
   if (roomView) roomView.dataset.period = period;
   const weatherPill = $('#weather-text');
   if (weatherPill) weatherPill.textContent = weatherText;
+  music.setPeriod(period);
 
   if (immediate || isReducedMotion()) {
     applyAtmosphereStep(1);
@@ -1726,6 +1733,7 @@ function initScene() {
         }
         if (mode === 'life' && object.userData.miri && miriCtrl.state.phase === 'idle') {
           miriCtrl.triggerReaction('wave');
+          music.playCue('wave');
           toast('Miri 朝你挥了挥手。');
           return;
         }
@@ -1809,6 +1817,10 @@ function initScene() {
 
     applyMiriPose(pose);
     updateParticles(dt, mode === 'life' ? pose.effect : null, pose);
+    const activeSound = mode === 'life'
+      ? (pose.effect || (miriCtrl.state.phase === 'walk' ? 'walk' : null))
+      : null;
+    activitySfx.setActivity(activeSound);
 
     const { door, travel } = sceneRefs.showerEnclosure;
     const { occupiedInteraction, phase } = miriCtrl.state;
@@ -2001,7 +2013,8 @@ function renderShop() {
   $('#shop-list').innerHTML = Object.entries(CATALOG).map(([id, item]) => `<div class="shop-item"><span class="shop-icon" aria-hidden="true">${icons[id]}</span><span class="shop-details"><strong>${item.name}</strong><small>${item.price} 暖光币</small></span><button type="button" data-buy="${id}" ${state.furniture[id] ? 'disabled' : ''}>${state.furniture[id] ? '已拥有' : '购买'}</button></div>`).join('');
   $$('[data-buy]').forEach(button => button.addEventListener('click', () => {
     const result = purchaseFurniture(state, button.dataset.buy); applyResult(result);
-    if (result.ok) { updateMovableFurniture(); startMovingFurniture(button.dataset.buy); }
+    if (result.ok) { music.playCue('reward'); updateMovableFurniture(); startMovingFurniture(button.dataset.buy); }
+    else { music.playCue('oops'); }
   }));
 }
 function renderNeighbors() {
@@ -2014,6 +2027,50 @@ function renderNeighbors() {
 }
 function updateSelectedNeighbor() {
   $$('.map-pin').forEach(button => button.classList.toggle('active', button.dataset.neighbor === selectedNeighbor));
+}
+function showChatDialogue(neighborId, { gainedNote = '', playSound = true } = {}) {
+  const person = people[neighborId];
+  const box = $('#chat-dialogue');
+  if (!person || !box) return null;
+  const dialogue = pickNeighborDialogue(neighborId, { lastId: lastDialogueByNeighbor[neighborId] });
+  if (!dialogue) return null;
+  lastDialogueByNeighbor[neighborId] = dialogue.id;
+
+  const pin = $(`.map-pin[data-neighbor="${neighborId}"]`);
+  if (pin) {
+    pin.classList.remove('pulse');
+    void pin.offsetWidth;
+    pin.classList.add('pulse');
+  }
+
+  box.innerHTML = `
+    <button class="close-card" type="button" aria-label="关闭聊天内容">×</button>
+    <div class="chat-dialogue-head">
+      <span class="chat-dialogue-avatar" style="--neighbor-color:${person.color}">${person.initial}</span>
+      <span class="chat-dialogue-meta"><strong>${escapeHtml(person.name)}</strong><small>${escapeHtml(person.place)}</small></span>
+      <span class="chat-dialogue-mood">${escapeHtml(dialogue.mood)}</span>
+    </div>
+    <p class="chat-dialogue-line">「${escapeHtml(dialogue.neighborLine)}」</p>
+    <div class="chat-dialogue-reply"><strong>Miri：</strong><span>${escapeHtml(dialogue.miriReply)}</span></div>
+    <div class="chat-dialogue-foot">
+      <span class="chat-dialogue-hint">${escapeHtml(gainedNote || '紫蓝巷的街角闲聊')}</span>
+      <button class="chat-dialogue-more" type="button">换个话题</button>
+    </div>
+  `;
+  box.hidden = false;
+  box.style.animation = 'none';
+  void box.offsetWidth;
+  box.style.animation = '';
+
+  box.querySelector('.close-card')?.addEventListener('click', () => { box.hidden = true; });
+  box.querySelector('.chat-dialogue-more')?.addEventListener('click', () => {
+    showChatDialogue(neighborId, { gainedNote: '街角随聊 · 轻松聊聊紫蓝巷日常', playSound: true });
+  });
+
+  if (playSound) {
+    activitySfx.playChatGreeting(neighborId, { includeReply: true });
+  }
+  return dialogue;
 }
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]); }
 function persist() {
@@ -2045,9 +2102,12 @@ function flushPendingAction(animateProp = true) {
   if (!pendingAction) return;
   const finished = pendingAction;
   pendingAction = null;
+  const prevGoals = Object.values(state.goals).filter(Boolean).length;
   const committed = performAction(state, finished.id, finished.neighbor);
   applyResult(committed);
   if (committed.ok) {
+    const nextGoals = Object.values(committed.state.goals).filter(Boolean).length;
+    music.playCue(nextGoals > prevGoals || ACTIONS[finished.id]?.income ? 'reward' : 'action');
     const spec = revealSpecForAction(finished.id);
     if (animateProp && spec && !isReducedMotion()) {
       propReveal.key = spec.key;
@@ -2080,6 +2140,7 @@ function flushPendingAction(animateProp = true) {
   }
 }
 function takeAction(id, neighbor) {
+  music.unlockAudio?.().catch(() => {});
   if (pendingAction && pendingAction.id === id) {
     toast('Miri 正在进行这项动作，请稍候。');
     return;
@@ -2090,6 +2151,7 @@ function takeAction(id, neighbor) {
   const preview = performAction(state, id, neighbor);
   if (!preview.ok) {
     toast(preview.message);
+    music.playCue('oops');
     if (mode === 'life') miriCtrl.triggerReaction('oops');
     return;
   }
@@ -2097,12 +2159,11 @@ function takeAction(id, neighbor) {
     applyResult(preview);
     pendingChatWave = true;
     syncSceneProps(true);
-    const pin = $(`.map-pin[data-neighbor="${neighbor}"]`);
-    if (pin) {
-      pin.classList.remove('pulse');
-      void pin.offsetWidth;
-      pin.classList.add('pulse');
-    }
+    showChatDialogue(neighbor, {
+      gainedNote: `今日问候完成 · ${people[neighbor]?.gift || '关系更亲近了'}`,
+      playSound: true,
+    });
+    window.setTimeout(() => music.playCue('reward'), 1180);
     return;
   }
 
@@ -2159,6 +2220,7 @@ function renderInteractionCard(id) {
 function selectInteraction(id) {
   if (mode !== 'life') return;
   selectedInteraction = id;
+  music.playCue('select');
   $$('.hotspot').forEach(button => button.classList.toggle('active', button.getAttribute('aria-label') === `查看${interactionMeta[id].name}互动`));
   renderInteractionCard(id);
 }
@@ -2238,7 +2300,7 @@ function cancelMovingFurniture() {
     if (node) node.position.set(wx, 0, wz);
   }
 }
-function applyMove(id, x, z) { const result = moveFurniture(state, id, x, z); applyResult(result); if (result.ok) updateMovableFurniture(); }
+function applyMove(id, x, z) { const result = moveFurniture(state, id, x, z); applyResult(result); if (result.ok) { music.playCue('place'); updateMovableFurniture(); } }
 function setMode(next) {
   cancelMovingFurniture();
   const modeChanged = mode !== next;
@@ -2249,10 +2311,15 @@ function setMode(next) {
   for (const key of ['life','build','community']) $(`#${key}-panel`).hidden = key !== next;
   if (modeChanged) $('.right-rail').scrollTop = 0;
   $('#interaction-card').hidden = true; $('#placement-card').hidden = true;
+  if (next !== 'community') {
+    const chatBox = $('#chat-dialogue');
+    if (chatBox) chatBox.hidden = true;
+  }
   $$('.hotspot').forEach(button => button.classList.remove('active'));
   selectedInteraction = null; selectedFurniture = null;
   if (next !== 'life') {
     clearEffects();
+    activitySfx.setActivity(null);
     if (pendingAction?.started) flushPendingAction(false);
     pendingAction = null;
     propReveal.waitingAction = null;
@@ -2275,7 +2342,11 @@ $$('.mode-tab').forEach(button => button.addEventListener('click', () => setMode
 $$('.map-pin').forEach(button => button.addEventListener('click', () => {
   if (button.dataset.neighbor === 'home') { setMode('life'); return; }
   selectedNeighbor = button.dataset.neighbor; updateSelectedNeighbor();
-  const person = people[selectedNeighbor]; toast(`${person.name} · ${person.description} 点击右侧“聊天”打招呼。`);
+  const avail = getActionAvailability(state, 'chat', selectedNeighbor);
+  showChatDialogue(selectedNeighbor, {
+    gainedNote: avail.doneToday ? '今天已经增进过关系啦 · 可继续随聊' : '点击右侧“聊天”增进关系并带回小礼',
+    playSound: true,
+  });
 }));
 $('#rotate-left').addEventListener('click', () => { controls.rotateLeft(Math.PI / 6); controls.update(); });
 $('#rotate-right').addEventListener('click', () => { controls.rotateLeft(-Math.PI / 6); controls.update(); });
@@ -2283,5 +2354,53 @@ $('#reset-view').addEventListener('click', () => { camera.position.set(13, 11, 1
 $('#zoom-in').addEventListener('click', () => { camera.zoom = Math.min(1.75, camera.zoom + .15); camera.updateProjectionMatrix(); });
 $('#zoom-out').addEventListener('click', () => { camera.zoom = Math.max(.64, camera.zoom - .15); camera.updateProjectionMatrix(); });
 
-try { initScene(); render(); persist(); updateSelectedNeighbor(); }
+function syncMusicUI(musicState) {
+  const control = $('#music-control');
+  const toggleBtn = $('#music-toggle');
+  const titleNode = $('#music-title');
+  const volumeInput = $('#music-volume');
+  if (!control || !toggleBtn) return;
+  control.classList.toggle('is-playing', musicState.playing);
+  toggleBtn.setAttribute('aria-pressed', String(musicState.playing));
+  toggleBtn.setAttribute(
+    'aria-label',
+    musicState.playing ? `暂停背景音乐：${musicState.track.title}` : `开启背景音乐：${musicState.track.title}`,
+  );
+  toggleBtn.title = musicState.playing
+    ? `正在播放《${musicState.track.title}》· ${musicState.track.subtitle}（点击暂停）`
+    : `点击播放《${musicState.track.title}》`;
+  if (titleNode) titleNode.textContent = musicState.track.title;
+  if (volumeInput) volumeInput.value = String(Math.round(musicState.volume * 100));
+}
+
+function initMusicControls() {
+  syncMusicUI(music.getState());
+  const toggleBtn = $('#music-toggle');
+  const nextBtn = $('#music-next');
+  const volumeInput = $('#music-volume');
+
+  toggleBtn?.addEventListener('click', async () => {
+    const playing = await music.toggle();
+    const current = music.getState();
+    toast(playing ? `♪ 正在播放《${current.track.title}》` : '背景音乐已暂停');
+  });
+
+  nextBtn?.addEventListener('click', async () => {
+    const prev = music.getState();
+    const track = await music.nextTrack();
+    if (!prev.playing && prev.enabled) {
+      await music.start({ remember: true });
+    }
+    const nowPlaying = music.getState().playing;
+    toast(nowPlaying ? `♪ 切换至《${track.title}》` : `已切换至《${track.title}》，点击音乐按钮播放`);
+  });
+
+  volumeInput?.addEventListener('input', event => {
+    music.setVolume(Number(event.target.value) / 100);
+  });
+
+  music.bindAutoStart(window);
+}
+
+try { initScene(); render(); persist(); updateSelectedNeighbor(); initMusicControls(); }
 catch (error) { console.error(error); $('#error').hidden = false; }

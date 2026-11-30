@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f7f3ec">
   <meta name="description" content="在紫蓝巷陪 Miri 慢慢过日子：做饭、画画、布置小屋、结识邻居。">
   <title>模拟时光 · 紫蓝巷的慢日子</title>
-  <link rel="stylesheet" href="./style.css?v=2">
+  <link rel="stylesheet" href="./style.css?v=4">
   <script type="importmap">{"imports":{"three":"../second-room/vendor/three.module.js","three/addons/":"../second-room/vendor/addons/"}}</script>
 </head>
 <body>
@@ -24,6 +24,8 @@
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 1.8 7.2L21 11l-7.2 1.8L12 20l-1.8-7.2L3 11l7.2-1.8L12 2ZM19 18l.5 1.5L21 20l-1.5.5L19 22l-.5-1.5L17 20l1.5-.5L19 18Z"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M4 3h13l3 3v15H4V3ZM7 3v7h10V3M7 21v-8h10v8"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m6 6 8 6-8 6V6ZM18 6v12"/></symbol>
   </svg>
 
   <div class="app-shell">
@@ -34,7 +36,7 @@
         <button class="mode-tab" data-mode="build" aria-pressed="false"><svg><use href="#i-bag"/></svg><span>建造 / 购买</span></button>
         <button class="mode-tab" data-mode="community" aria-pressed="false"><svg><use href="#i-map"/></svg><span>社区浏览</span></button>
       </nav>
-      <div class="header-stats"><div class="clock-stat"><svg><use href="#i-sun"/></svg><span><strong id="day-label">第 1 天 · 晴</strong><small id="time-label">09:00 上午</small></span></div><div class="coin-stat"><svg><use href="#i-coin"/></svg><strong id="money-label">320</strong><small>暖光币</small></div></div>
+      <div class="header-stats"><div class="clock-stat"><svg><use href="#i-sun"/></svg><span><strong id="day-label">第 1 天 · 晴</strong><small id="time-label">09:00 上午</small></span></div><div class="coin-stat"><svg><use href="#i-coin"/></svg><strong id="money-label">320</strong><small>暖光币</small></div><div class="music-control" id="music-control" role="group" aria-label="背景音乐控制"><button id="music-toggle" class="music-toggle" type="button" aria-pressed="false" aria-label="开启背景音乐" title="开启 / 暂停背景音乐"><span class="music-icon" aria-hidden="true"><svg><use href="#i-music"/></svg></span><span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span><span id="music-title" class="music-title">紫蓝巷的晨风</span></button><button id="music-next" class="music-next" type="button" aria-label="切换下一首背景音乐" title="切换下一首曲目"><svg aria-hidden="true"><use href="#i-next"/></svg></button><input id="music-volume" class="music-volume" type="range" min="0" max="100" value="55" aria-label="背景音乐音量" title="调节音量"></div></div>
     </header>
 
     <main class="main-grid">
@@ -52,7 +54,348 @@
         </div>
         <div id="community-view" class="community-view" hidden>
           <div class="community-head"><div><p class="eyebrow">AROUND THE CORNER</p><h2>巷子里，总有人等你打招呼。</h2><p>在熟悉的街角走走，慢慢认识这里的人。</p></div><span class="map-stamp">紫蓝巷<br><small>WALKABLE DAYS</small></span></div>
-          <div class="map-frame"><svg class="neighborhood-map" viewBox="0 0 900 540" role="img" aria-label="紫蓝巷街区插画"><defs><pattern id="ground-dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#d9d9d0"/></pattern><linearGradient id="path-gradient" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f8eee0"/><stop offset="1" stop-color="#eee0cd"/></linearGradient></defs><rect width="900" height="540" fill="#e5e6dd"/><rect width="900" height="540" fill="url(#ground-dots)"/><path d="M-20 316 C180 284 286 332 425 282 S717 230 930 280" stroke="url(#path-gradient)" stroke-width="112" fill="none"/><path d="M407 -20 C386 146 473 267 491 560" stroke="#f3e7d6" stroke-width="72" fill="none"/><g class="map-building"><path d="M83 90h228v145H83z" fill="#f8e7dc"/><path d="M67 90 117 44h204l-10 46Z" fill="#9a84b6"/><path d="M103 115h54v53h-54zm73 0h54v53h-54zm70 0h46v53h-46z" fill="#b7d6d4"/><path d="M171 235v-53h53v53" fill="#be957f"/><path d="M83 235h228" stroke="#8c789f" stroke-width="6"/></g><g class="map-building"><path d="M586 73h197v156H586z" fill="#fae9cb"/><path d="m571 75 50-42h150l27 42Z" fill="#ce9a8f"/><path d="M616 104h52v55h-52zm84 0h52v55h-52z" fill="#a8c9c1"/><path d="M675 229v-53h54v53" fill="#a67e67"/></g><g class="map-building"><path d="M84 397h222v114H84z" fill="#e8d9e9"/><path d="m69 397 42-42h187l25 42Z" fill="#8f88ae"/><path d="M114 426h57v57h-57zm94 0h57v57h-57z" fill="#b9d4cf"/></g><g class="map-building"><path d="M589 375h229v142H589z" fill="#f3dbcf"/><path d="m575 375 47-49h177l34 49Z" fill="#ab7f95"/><path d="M623 401h61v65h-61zm91 0h61v65h-61z" fill="#b4cfca"/></g><g fill="#8aab8c"><circle cx="338" cy="94" r="28"/><circle cx="359" cy="114" r="24"/><circle cx="551" cy="128" r="26"/><circle cx="550" cy="454" r="31"/><circle cx="350" cy="443" r="27"/><circle cx="35" cy="304" r="27"/><circle cx="839" cy="308" r="29"/></g><g fill="#769a7c"><circle cx="345" cy="103" r="21"/><circle cx="560" cy="138" r="19"/><circle cx="550" cy="463" r="23"/><circle cx="348" cy="449" r="19"/></g><g fill="#fff9e9" opacity=".7"><circle cx="342" cy="95" r="5"/><circle cx="548" cy="119" r="5"/><circle cx="540" cy="445" r="5"/></g><path d="M420 292q35-19 66-8M439 351q19-8 41-2" stroke="#d3bfa9" stroke-width="5" fill="none" stroke-linecap="round"/></svg><button class="map-pin pin-home" data-neighbor="home"><span>⌂</span> Miri 的家</button><button class="map-pin pin-nora" data-neighbor="nora"><span>✿</span> Nora 的花店</button><button class="map-pin pin-jun" data-neighbor="jun"><span>✦</span> Jun 的书屋</button><button class="map-pin pin-ellis" data-neighbor="ellis"><span>◌</span> Ellis 的咖啡馆</button></div>
+          <div class="map-frame">
+            <svg class="neighborhood-map" viewBox="0 0 900 540" role="img" aria-label="紫蓝巷街区插画">
+              <defs>
+                <linearGradient id="meadow-bg" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#e9ecdf"/>
+                  <stop offset="52%" stop-color="#e2e7d6"/>
+                  <stop offset="100%" stop-color="#d8dfcc"/>
+                </linearGradient>
+                <radialGradient id="sun-wash" cx="48%" cy="32%" r="58%">
+                  <stop offset="0%" stop-color="#fff9e3" stop-opacity=".75"/>
+                  <stop offset="100%" stop-color="#fff9e3" stop-opacity="0"/>
+                </radialGradient>
+                <pattern id="ground-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+                  <circle cx="4" cy="4" r="1.1" fill="#c9d2bc" opacity=".55"/>
+                  <circle cx="15" cy="14" r=".9" fill="#d8dec8" opacity=".5"/>
+                </pattern>
+                <linearGradient id="path-gradient" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#f8efe1"/>
+                  <stop offset="50%" stop-color="#f3e6d3"/>
+                  <stop offset="100%" stop-color="#ebd9c3"/>
+                </linearGradient>
+                <linearGradient id="roof-miri" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#aa92c6"/>
+                  <stop offset="100%" stop-color="#836ba1"/>
+                </linearGradient>
+                <linearGradient id="roof-nora" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#dfa79b"/>
+                  <stop offset="100%" stop-color="#be7f74"/>
+                </linearGradient>
+                <linearGradient id="roof-jun" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#8b95bb"/>
+                  <stop offset="100%" stop-color="#697399"/>
+                </linearGradient>
+                <linearGradient id="roof-ellis" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#ba889f"/>
+                  <stop offset="100%" stop-color="#92637a"/>
+                </linearGradient>
+                <linearGradient id="warm-window" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#fff5cf"/>
+                  <stop offset="100%" stop-color="#f4d695"/>
+                </linearGradient>
+                <linearGradient id="sky-glass" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#d7ece9"/>
+                  <stop offset="100%" stop-color="#b1d4cf"/>
+                </linearGradient>
+                <radialGradient id="lamp-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffebb3" stop-opacity=".75"/>
+                  <stop offset="100%" stop-color="#ffebb3" stop-opacity="0"/>
+                </radialGradient>
+                <filter id="house-shadow" x="-10%" y="-10%" width="120%" height="125%">
+                  <feDropShadow dx="0" dy="6" stdDeviation="4" flood-color="#5d5368" flood-opacity=".16"/>
+                </filter>
+              </defs>
+
+              <!-- Sunlit Meadow & Garden Backdrop -->
+              <rect width="900" height="540" fill="url(#meadow-bg)"/>
+              <rect width="900" height="540" fill="url(#ground-dots)"/>
+              <rect width="900" height="540" fill="url(#sun-wash)"/>
+
+              <!-- Soft garden lawns around each cottage -->
+              <ellipse cx="195" cy="175" rx="168" ry="102" fill="#d7e1c9" opacity=".7"/>
+              <ellipse cx="700" cy="170" rx="168" ry="102" fill="#d9e3cb" opacity=".7"/>
+              <ellipse cx="198" cy="430" rx="164" ry="96" fill="#d6dfca" opacity=".7"/>
+              <ellipse cx="705" cy="428" rx="168" ry="100" fill="#d8e0ca" opacity=".7"/>
+
+              <!-- Curved Cobblestone Violet Lane -->
+              <g stroke-linecap="round">
+                <path d="M-20 306 C185 276 296 322 442 276 S720 228 930 274" stroke="#dac8b2" stroke-width="110" fill="none"/>
+                <path d="M424 -20 C406 144 468 268 480 560" stroke="#dac8b2" stroke-width="76" fill="none"/>
+                <path d="M-20 306 C185 276 296 322 442 276 S720 228 930 274" stroke="url(#path-gradient)" stroke-width="96" fill="none"/>
+                <path d="M424 -20 C406 144 468 268 480 560" stroke="#f4e9d8" stroke-width="64" fill="none"/>
+              </g>
+
+              <!-- Cobblestones & Stepping-stone Entrances -->
+              <g fill="#e4d4be" opacity=".75">
+                <rect x="85" y="294" width="24" height="10" rx="5"/>
+                <rect x="132" y="286" width="18" height="9" rx="4.5"/>
+                <rect x="242" y="296" width="22" height="10" rx="5"/>
+                <rect x="330" y="292" width="20" height="9" rx="4.5"/>
+                <rect x="424" y="274" width="28" height="11" rx="5.5"/>
+                <rect x="526" y="254" width="22" height="9" rx="4.5"/>
+                <rect x="640" y="244" width="24" height="10" rx="5"/>
+                <rect x="762" y="256" width="22" height="9" rx="4.5"/>
+                <rect x="420" y="138" width="16" height="9" rx="4.5"/>
+                <rect x="454" y="388" width="18" height="9" rx="4.5"/>
+                <rect x="464" y="458" width="20" height="10" rx="5"/>
+              </g>
+              <!-- Stepping stones to each front door -->
+              <g fill="#efe3d1" stroke="#d5c2ab" stroke-width="1.2">
+                <ellipse cx="195" cy="244" rx="14" ry="6"/><ellipse cx="198" cy="259" rx="12" ry="5.5"/>
+                <ellipse cx="705" cy="239" rx="14" ry="6"/><ellipse cx="702" cy="253" rx="12" ry="5.5"/>
+                <ellipse cx="204" cy="336" rx="13" ry="5.5"/><ellipse cx="204" cy="322" rx="11" ry="5"/>
+                <ellipse cx="696" cy="328" rx="13" ry="5.5"/><ellipse cx="696" cy="313" rx="11" ry="5"/>
+              </g>
+
+              <!-- 1. MIRI'S COTTAGE (Top-Left) -->
+              <g class="map-building" filter="url(#house-shadow)">
+                <!-- Ground shadow & picket fence -->
+                <ellipse cx="194" cy="233" rx="122" ry="14" fill="#8b9682" opacity=".32"/>
+                <g fill="#fffaf2" stroke="#c8bcbe" stroke-width="1.2">
+                  <rect x="64" y="206" width="8" height="24" rx="3"/><rect x="77" y="206" width="8" height="24" rx="3"/>
+                  <rect x="90" y="206" width="8" height="24" rx="3"/><rect x="62" y="216" width="40" height="4" rx="2"/>
+                </g>
+                <!-- Chimney with gentle smoke curls -->
+                <rect x="242" y="44" width="22" height="36" rx="3" fill="#c98e82" stroke="#6f5f76" stroke-width="1.8"/>
+                <rect x="238" y="40" width="30" height="7" rx="3" fill="#b4786d" stroke="#6f5f76" stroke-width="1.8"/>
+                <circle cx="255" cy="30" r="6" fill="#fffdf8" opacity=".75"/>
+                <circle cx="263" cy="21" r="8" fill="#fffdf8" opacity=".55"/>
+                <circle cx="274" cy="14" r="5" fill="#fffdf8" opacity=".4"/>
+                <!-- Main cottage walls & stone base -->
+                <rect x="94" y="106" width="202" height="124" rx="6" fill="#fbf1e4" stroke="#6f5f76" stroke-width="2"/>
+                <rect x="94" y="216" width="202" height="14" rx="3" fill="#d9cfc8" stroke="#6f5f76" stroke-width="1.6"/>
+                <!-- Half-timber oak accents -->
+                <line x1="96" y1="158" x2="294" y2="158" stroke="#c89f78" stroke-width="3.5"/>
+                <line x1="158" y1="108" x2="158" y2="216" stroke="#c89f78" stroke-width="3"/>
+                <line x1="232" y1="108" x2="232" y2="216" stroke="#c89f78" stroke-width="3"/>
+                <!-- Lavender pitched roof + scalloped shingle lines -->
+                <path d="M76 112 L124 54 L268 54 L314 112 Z" fill="url(#roof-miri)" stroke="#625072" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M98 92 H292 M112 74 H278" stroke="#c3aed9" stroke-width="1.6" stroke-dasharray="14 8" opacity=".65"/>
+                <path d="M74 112 H316" stroke="#fff7ec" stroke-width="4" stroke-linecap="round"/>
+                <!-- Roof dormer window -->
+                <path d="M168 96 V69 L195 54 L222 69 V96 Z" fill="#fff8ee" stroke="#6f5f76" stroke-width="1.8"/>
+                <path d="M162 72 L195 50 L228 72" fill="none" stroke="#7c6398" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="183" y="72" width="24" height="18" rx="9" fill="url(#warm-window)" stroke="#7b6884" stroke-width="1.6"/>
+                <path d="M195 72 V90 M183 81 H207" stroke="#fffdf8" stroke-width="1.4"/>
+                <!-- Sunlit windows with shutters & flower boxes -->
+                <g>
+                  <!-- Left window -->
+                  <rect x="106" y="130" width="9" height="34" rx="2" fill="#9eb4a0" stroke="#6f5f76" stroke-width="1.3"/>
+                  <rect x="143" y="130" width="9" height="34" rx="2" fill="#9eb4a0" stroke="#6f5f76" stroke-width="1.3"/>
+                  <rect x="115" y="130" width="28" height="34" rx="3" fill="url(#sky-glass)" stroke="#6f5f76" stroke-width="1.6"/>
+                  <path d="M129 130 V164 M115 147 H143" stroke="#fffdf8" stroke-width="1.6"/>
+                  <rect x="111" y="164" width="36" height="8" rx="3" fill="#be8d6c" stroke="#6f5f76" stroke-width="1.3"/>
+                  <circle cx="119" cy="162" r="4" fill="#b494cf"/><circle cx="129" cy="161" r="4.5" fill="#e6a3a0"/><circle cx="139" cy="162" r="4" fill="#b494cf"/>
+                  <!-- Right window -->
+                  <rect x="240" y="130" width="9" height="34" rx="2" fill="#9eb4a0" stroke="#6f5f76" stroke-width="1.3"/>
+                  <rect x="277" y="130" width="9" height="34" rx="2" fill="#9eb4a0" stroke="#6f5f76" stroke-width="1.3"/>
+                  <rect x="249" y="130" width="28" height="34" rx="3" fill="url(#warm-window)" stroke="#6f5f76" stroke-width="1.6"/>
+                  <path d="M263 130 V164 M249 147 H277" stroke="#fffdf8" stroke-width="1.6"/>
+                  <rect x="245" y="164" width="36" height="8" rx="3" fill="#be8d6c" stroke="#6f5f76" stroke-width="1.3"/>
+                  <circle cx="253" cy="162" r="4" fill="#f2cf7e"/><circle cx="263" cy="161" r="4.5" fill="#b494cf"/><circle cx="273" cy="162" r="4" fill="#8fb08d"/>
+                </g>
+                <!-- Arched Oak Front Door + Porch Canopy + Mailbox -->
+                <path d="M168 171 L195 160 L222 171 Z" fill="#9d83b1" stroke="#625072" stroke-width="1.6"/>
+                <path d="M178 230 V188 C178 177 212 177 212 188 V230 Z" fill="#b98667" stroke="#6b5663" stroke-width="1.8"/>
+                <circle cx="195" cy="190" r="5" fill="#fff4d2" stroke="#6b5663" stroke-width="1.2"/>
+                <circle cx="205" cy="208" r="2.2" fill="#f4d078"/>
+                <!-- Tiny mailbox -->
+                <rect x="299" y="206" width="3.5" height="22" fill="#7c6878"/>
+                <rect x="293" y="198" width="16" height="10" rx="4" fill="#9b84b4" stroke="#625072" stroke-width="1.3"/>
+              </g>
+
+              <!-- 2. NORA'S FLOWER SHOP (Top-Right) -->
+              <g class="map-building" filter="url(#house-shadow)">
+                <ellipse cx="696" cy="229" rx="134" ry="14" fill="#8b9682" opacity=".32"/>
+                <!-- Glass Conservatory Annex on Left -->
+                <path d="M564 148 L586 124 H612 V224 H564 Z" fill="url(#sky-glass)" stroke="#6f5f76" stroke-width="1.8"/>
+                <path d="M564 148 H612 M588 124 V224 M564 184 H612" stroke="#fffdf7" stroke-width="1.6"/>
+                <circle cx="578" cy="206" r="10" fill="#7da482"/><circle cx="596" cy="198" r="11" fill="#92b690"/><circle cx="585" cy="192" r="5" fill="#e8a7b4"/>
+                <!-- Main Honey-Cream Florist Facade -->
+                <rect x="608" y="94" width="194" height="130" rx="6" fill="#fcf0d8" stroke="#6f5f76" stroke-width="2"/>
+                <rect x="608" y="212" width="194" height="12" rx="2" fill="#dfd2c0" stroke="#6f5f76" stroke-width="1.5"/>
+                <!-- Dusty-Rose Terracotta Gabled Roof -->
+                <path d="M592 100 L640 44 L772 44 L818 100 Z" fill="url(#roof-nora)" stroke="#7a5658" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M614 82 H796 M628 64 H782" stroke="#f2cbc0" stroke-width="1.6" stroke-dasharray="14 8" opacity=".65"/>
+                <!-- Decorative Gable Medallion -->
+                <path d="M666 96 L705 58 L744 96 Z" fill="#fcf0d8" stroke="#7a5658" stroke-width="2"/>
+                <circle cx="705" cy="80" r="9" fill="#d9e7dc" stroke="#7a5658" stroke-width="1.5"/>
+                <circle cx="705" cy="80" r="3.5" fill="#e69da3"/>
+                <!-- Striped Sage-Cream Awning -->
+                <path d="M614 146 H796 L802 164 H608 Z" fill="#8dae94" stroke="#5f7466" stroke-width="1.6"/>
+                <path d="M634 146 L630 164 H650 L654 146 Z M674 146 L672 164 H692 L694 146 Z M716 146 L716 164 H736 L736 146 Z M758 146 L760 164 H780 L776 146 Z" fill="#fffaf0"/>
+                <!-- Wide Display Windows with Bouquets -->
+                <rect x="622" y="166" width="54" height="44" rx="4" fill="url(#sky-glass)" stroke="#6f5f76" stroke-width="1.6"/>
+                <rect x="734" y="166" width="54" height="44" rx="4" fill="url(#warm-window)" stroke="#6f5f76" stroke-width="1.6"/>
+                <circle cx="638" cy="196" r="7" fill="#e7a0ad"/><circle cx="652" cy="192" r="8" fill="#b79ad4"/><circle cx="664" cy="197" r="6" fill="#f3d27c"/>
+                <circle cx="750" cy="196" r="7" fill="#8fb292"/><circle cx="764" cy="193" r="8" fill="#e9a59f"/><circle cx="776" cy="197" r="6" fill="#c2a4d6"/>
+                <!-- Florist Wooden Door with Wreath -->
+                <rect x="688" y="166" width="34" height="58" rx="4" fill="#a87c66" stroke="#6b5663" stroke-width="1.8"/>
+                <rect x="694" y="173" width="22" height="22" rx="3" fill="#fff4d4" stroke="#6b5663" stroke-width="1.2"/>
+                <circle cx="705" cy="184" r="6" fill="none" stroke="#7fa682" stroke-width="2.6"/>
+                <circle cx="708" cy="180" r="2" fill="#e8949e"/>
+                <!-- Outdoor Wooden Flower Stand & Buckets -->
+                <rect x="614" y="210" width="60" height="14" rx="2" fill="#c79772" stroke="#6f5f76" stroke-width="1.3"/>
+                <circle cx="624" cy="206" r="6" fill="#f5d178"/><circle cx="636" cy="204" r="6.5" fill="#e597a8"/>
+                <circle cx="649" cy="205" r="6" fill="#a98ec9"/><circle cx="662" cy="206" r="6" fill="#89ad8b"/>
+                <!-- Cute Mint Bicycle Parked Outside -->
+                <g stroke="#5b7d7b" stroke-width="1.8" fill="none">
+                  <circle cx="792" cy="222" r="9"/><circle cx="822" cy="222" r="9"/>
+                  <path d="M792 222 L804 209 H817 L822 222 M804 209 L808 222 M815 204 L820 204"/>
+                  <rect x="816" y="206" width="10" height="7" rx="2" fill="#d8aa80" stroke="#7d5f49" stroke-width="1.2"/>
+                  <circle cx="821" cy="204" r="3.5" fill="#e79aa6" stroke="none"/>
+                </g>
+              </g>
+
+              <!-- 3. JUN'S BOOKSHOP (Bottom-Left) -->
+              <g class="map-building" filter="url(#house-shadow)">
+                <ellipse cx="196" cy="508" rx="128" ry="14" fill="#8b9682" opacity=".32"/>
+                <!-- Vintage Lavender-Cream Bookshop Walls -->
+                <rect x="84" y="394" width="224" height="112" rx="6" fill="#f2ebf4" stroke="#5f5870" stroke-width="2"/>
+                <rect x="84" y="492" width="224" height="14" rx="3" fill="#cfc7d6" stroke="#5f5876" stroke-width="1.5"/>
+                <!-- Indigo-Slate Mansard Roof with Round Attic Window -->
+                <path d="M68 400 L108 346 L284 346 L324 400 Z" fill="url(#roof-jun)" stroke="#4f5675" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M88 380 H304 M100 364 H292" stroke="#b9c3e0" stroke-width="1.5" stroke-dasharray="14 8" opacity=".6"/>
+                <circle cx="196" cy="373" r="14" fill="url(#warm-window)" stroke="#fffaf0" stroke-width="3"/>
+                <path d="M196 359 V387 M182 373 H210" stroke="#6c7596" stroke-width="1.6"/>
+                <!-- Plum-and-Cream Awning -->
+                <path d="M94 428 H300 L306 444 H88 Z" fill="#8b7aa4" stroke="#5a4f6e" stroke-width="1.6"/>
+                <path d="M114 428 L110 444 H132 L136 428 Z M158 428 L156 444 H178 L180 428 Z M202 428 L202 444 H224 L224 428 Z M246 428 L248 444 H270 L266 428 Z" fill="#fffaf2"/>
+                <!-- Arched Bookshop Windows Showing Tiny Book Rows -->
+                <path d="M104 490 V454 C104 443 162 443 162 454 V490 Z" fill="url(#warm-window)" stroke="#625870" stroke-width="1.8"/>
+                <g stroke="none">
+                  <rect x="112" y="468" width="7" height="16" rx="1" fill="#c9857d"/><rect x="120" y="465" width="7" height="19" rx="1" fill="#7c9ba8"/>
+                  <rect x="128" y="470" width="6" height="14" rx="1" fill="#9eb496"/><rect x="135" y="464" width="8" height="20" rx="1" fill="#9a82b5"/>
+                  <rect x="144" y="468" width="7" height="16" rx="1" fill="#dfb66d"/>
+                </g>
+                <path d="M230 490 V454 C230 443 288 443 288 454 V490 Z" fill="url(#warm-window)" stroke="#625870" stroke-width="1.8"/>
+                <g stroke="none">
+                  <rect x="238" y="468" width="7" height="16" rx="1" fill="#8ea79a"/><rect x="246" y="464" width="8" height="20" rx="1" fill="#d3968e"/>
+                  <rect x="255" y="469" width="6" height="15" rx="1" fill="#9484b4"/><rect x="262" y="466" width="8" height="18" rx="1" fill="#e2be78"/>
+                  <rect x="271" y="468" width="7" height="16" rx="1" fill="#7c98ad"/>
+                </g>
+                <!-- Classic Dark Oak Bookshop Door & Hanging Lantern -->
+                <rect x="178" y="446" width="36" height="60" rx="4" fill="#8d6a5c" stroke="#5a4956" stroke-width="1.8"/>
+                <rect x="184" y="453" width="24" height="22" rx="2" fill="#fff3ce" stroke="#5a4956" stroke-width="1.2"/>
+                <circle cx="206" cy="482" r="2.2" fill="#f3d27d"/>
+                <!-- Outdoor Wooden Book Cart -->
+                <rect x="110" y="492" width="44" height="16" rx="2" fill="#ba8c69" stroke="#62545d" stroke-width="1.3"/>
+                <rect x="115" y="485" width="9" height="8" rx="1" fill="#8ea7b6"/><rect x="126" y="483" width="10" height="10" rx="1" fill="#d99993"/><rect x="138" y="486" width="10" height="7" rx="1" fill="#9eb595"/>
+                <!-- Climbing Ivy Along Left Wall -->
+                <g fill="#7fa281">
+                  <circle cx="86" cy="422" r="7"/><circle cx="92" cy="436" r="6"/><circle cx="84" cy="450" r="7"/>
+                  <circle cx="90" cy="466" r="6"/><circle cx="84" cy="482" r="7"/>
+                </g>
+              </g>
+
+              <!-- 4. ELLIS'S CAFÉ (Bottom-Right) -->
+              <g class="map-building" filter="url(#house-shadow)">
+                <ellipse cx="702" cy="508" rx="134" ry="14" fill="#8b9682" opacity=".32"/>
+                <!-- Chimney -->
+                <rect x="756" y="328" width="20" height="34" rx="3" fill="#b48390" stroke="#6a5160" stroke-width="1.8"/>
+                <circle cx="766" cy="318" r="5" fill="#fffdf7" opacity=".7"/>
+                <circle cx="774" cy="309" r="7" fill="#fffdf7" opacity=".48"/>
+                <!-- Warm Apricot-Cream Café Walls -->
+                <rect x="592" y="384" width="218" height="120" rx="6" fill="#f9e6d8" stroke="#6d5662" stroke-width="2"/>
+                <rect x="592" y="490" width="218" height="14" rx="3" fill="#d8c3ba" stroke="#6d5662" stroke-width="1.5"/>
+                <!-- Plum-Berry Pitched Roof -->
+                <path d="M574 390 L618 336 L786 336 L828 390 Z" fill="url(#roof-ellis)" stroke="#68495a" stroke-width="2.2" stroke-linejoin="round"/>
+                <path d="M598 370 H804 M610 353 H792" stroke="#dfbccb" stroke-width="1.5" stroke-dasharray="14 8" opacity=".6"/>
+                <!-- Café Signboard -->
+                <rect x="664" y="394" width="74" height="20" rx="6" fill="#6b5161" stroke="#fff6ea" stroke-width="1.6"/>
+                <text x="701" y="408" text-anchor="middle" fill="#fff5df" font-size="10" font-weight="800" letter-spacing="2.2" font-family="Georgia,serif">CAFÉ</text>
+                <!-- Striped Terracotta-Cream Scalloped Awning -->
+                <path d="M598 422 H804 L810 440 H592 Z" fill="#c9807b" stroke="#754c4e" stroke-width="1.6"/>
+                <path d="M618 422 L614 440 H636 L640 422 Z M662 422 L660 440 H682 L684 422 Z M706 422 L706 440 H728 L728 422 Z M750 422 L752 440 H774 L770 422 Z" fill="#fff9ef"/>
+                <!-- Warm Glowing Café Windows with Pendant Lamps -->
+                <rect x="610" y="444" width="60" height="44" rx="5" fill="url(#warm-window)" stroke="#6d5662" stroke-width="1.6"/>
+                <line x1="630" y1="444" x2="630" y2="458" stroke="#7a5e69" stroke-width="1.4"/><circle cx="630" cy="460" r="4" fill="#fffdf3"/>
+                <line x1="652" y1="444" x2="652" y2="458" stroke="#7a5e69" stroke-width="1.4"/><circle cx="652" cy="460" r="4" fill="#fffdf3"/>
+                <rect x="732" y="444" width="60" height="44" rx="5" fill="url(#warm-window)" stroke="#6d5662" stroke-width="1.6"/>
+                <line x1="752" y1="444" x2="752" y2="458" stroke="#7a5e69" stroke-width="1.4"/><circle cx="752" cy="460" r="4" fill="#fffdf3"/>
+                <line x1="774" y1="444" x2="774" y2="458" stroke="#7a5e69" stroke-width="1.4"/><circle cx="774" cy="460" r="4" fill="#fffdf3"/>
+                <!-- Café Glass Door -->
+                <rect x="684" y="442" width="34" height="62" rx="4" fill="#9c7260" stroke="#634b52" stroke-width="1.8"/>
+                <rect x="690" y="449" width="22" height="28" rx="3" fill="#fff4d5" stroke="#634b52" stroke-width="1.2"/>
+                <rect x="695" y="460" width="12" height="7" rx="1.5" fill="#92637a"/>
+                <!-- Outdoor Bistro Umbrella Table + Chalkboard Menu Stand -->
+                <g>
+                  <!-- Bistro Umbrella & Table (Left patio) -->
+                  <line x1="572" y1="468" x2="572" y2="506" stroke="#78615d" stroke-width="2.4"/>
+                  <ellipse cx="572" cy="496" rx="16" ry="6" fill="#fff9f0" stroke="#78615d" stroke-width="1.4"/>
+                  <path d="M548 470 Q572 448 596 470 Z" fill="#9ab59d" stroke="#5d7261" stroke-width="1.5"/>
+                  <path d="M560 470 Q572 452 584 470 Z" fill="#fff9ef"/>
+                  <circle cx="568" cy="494" r="2.2" fill="#8b6252"/><circle cx="577" cy="495" r="2.2" fill="#8b6252"/>
+                  <!-- Blackboard A-Frame Menu (Right patio) -->
+                  <path d="M815 506 L822 480 L832 506" fill="none" stroke="#856556" stroke-width="2.2" stroke-linejoin="round"/>
+                  <rect x="814" y="482" width="15" height="18" rx="2" fill="#4f4857" stroke="#a6816b" stroke-width="1.6"/>
+                  <line x1="817" y1="488" x2="826" y2="488" stroke="#f7e2b0" stroke-width="1.4"/>
+                  <line x1="817" y1="493" x2="824" y2="493" stroke="#fffdf7" stroke-width="1.2"/>
+                </g>
+              </g>
+
+              <!-- Cozy Streetlamps with Warm Halos -->
+              <g>
+                <circle cx="378" cy="242" r="22" fill="url(#lamp-glow)"/>
+                <line x1="378" y1="246" x2="378" y2="288" stroke="#6d6278" stroke-width="2.8" stroke-linecap="round"/>
+                <circle cx="378" cy="242" r="6" fill="#fff4c8" stroke="#6d6278" stroke-width="1.5"/>
+
+                <circle cx="526" cy="300" r="22" fill="url(#lamp-glow)"/>
+                <line x1="526" y1="304" x2="526" y2="346" stroke="#6d6278" stroke-width="2.8" stroke-linecap="round"/>
+                <circle cx="526" cy="300" r="6" fill="#fff4c8" stroke="#6d6278" stroke-width="1.5"/>
+              </g>
+
+              <!-- Crossroads Wooden Signpost -->
+              <g>
+                <line x1="454" y1="242" x2="454" y2="274" stroke="#8b6b57" stroke-width="3.2" stroke-linecap="round"/>
+                <path d="M438 246 H468 L473 251 L468 256 H438 Z" fill="#fff8eb" stroke="#8b6b57" stroke-width="1.4"/>
+                <path d="M435 258 L440 263 L435 268 H464 V258 Z" fill="#efe3f3" stroke="#8b6b57" stroke-width="1.4"/>
+              </g>
+
+              <!-- Painterly Layered Trees & Flowering Shrubs -->
+              <g>
+                <!-- Tree between Miri & Lane -->
+                <rect x="344" y="128" width="10" height="36" rx="4" fill="#9c7a64"/>
+                <circle cx="348" cy="112" r="29" fill="#82a585"/><circle cx="364" cy="126" r="21" fill="#739878"/><circle cx="336" cy="122" r="20" fill="#98ba97"/>
+                <circle cx="344" cy="102" r="4" fill="#fff6d8" opacity=".8"/><circle cx="360" cy="116" r="3.5" fill="#f3c5cc" opacity=".85"/>
+
+                <!-- Tree between Lane & Nora -->
+                <rect x="520" y="138" width="10" height="34" rx="4" fill="#9c7a64"/>
+                <circle cx="525" cy="122" r="27" fill="#85a888"/><circle cx="540" cy="134" r="19" fill="#719677"/><circle cx="513" cy="132" r="18" fill="#9bbc99"/>
+                <circle cx="522" cy="114" r="4" fill="#fff6d8" opacity=".8"/><circle cx="536" cy="124" r="3.5" fill="#d9c0eb" opacity=".9"/>
+
+                <!-- Tree beside Jun -->
+                <rect x="352" y="454" width="10" height="32" rx="4" fill="#9c7a64"/>
+                <circle cx="356" cy="440" r="26" fill="#83a686"/><circle cx="370" cy="450" r="18" fill="#709476"/><circle cx="344" cy="448" r="18" fill="#98ba96"/>
+                <circle cx="352" cy="432" r="4" fill="#fff6d8" opacity=".8"/>
+
+                <!-- Tree beside Ellis -->
+                <rect x="512" y="452" width="10" height="34" rx="4" fill="#9c7a64"/>
+                <circle cx="517" cy="436" r="28" fill="#81a384"/><circle cx="532" cy="448" r="20" fill="#6f9375"/><circle cx="505" cy="446" r="19" fill="#98ba97"/>
+                <circle cx="514" cy="426" r="4" fill="#f4cad0" opacity=".85"/>
+
+                <!-- Edge foliage framing left & right -->
+                <circle cx="30" cy="300" r="28" fill="#88aa8b"/><circle cx="44" cy="316" r="20" fill="#9abb9a"/>
+                <circle cx="868" cy="300" r="29" fill="#84a687"/><circle cx="852" cy="316" r="20" fill="#9abb9a"/>
+              </g>
+
+              <!-- Tiny Alley Cat Napping on the Sunny Path Edge -->
+              <g transform="translate(396, 326)">
+                <ellipse cx="0" cy="5" rx="11" ry="4" fill="#c7b7a4" opacity=".45"/>
+                <ellipse cx="0" cy="1" rx="9" ry="6" fill="#eab885" stroke="#7d5f4e" stroke-width="1.2"/>
+                <circle cx="7" cy="-2" r="4.5" fill="#eab885" stroke="#7d5f4e" stroke-width="1.2"/>
+                <path d="M4 -5 L5 -9 L8 -5 M8 -5 L10 -9 L11 -4" fill="#eab885" stroke="#7d5f4e" stroke-width="1"/>
+                <path d="M-8 2 Q-14 -2 -11 -7" fill="none" stroke="#c98e5c" stroke-width="2" stroke-linecap="round"/>
+              </g>
+            </svg>
+            <button class="map-pin pin-home" data-neighbor="home"><span>⌂</span> Miri 的家</button>
+            <button class="map-pin pin-nora" data-neighbor="nora"><span>✿</span> Nora 的花店</button>
+            <button class="map-pin pin-jun" data-neighbor="jun"><span>✦</span> Jun 的书屋</button>
+            <button class="map-pin pin-ellis" data-neighbor="ellis"><span>◌</span> Ellis 的咖啡馆</button>
+            <div id="chat-dialogue" class="chat-dialogue" role="region" aria-live="polite" aria-label="邻居聊天内容" hidden></div>
+          </div>
           <div class="community-footer"><span>✳ 沿着石板路，发现微小的相遇</span><span>选择街区地点，认识邻居 →</span></div>
         </div>
       </section>
@@ -80,6 +423,6 @@
   </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="error" class="error" hidden>房间画面无法加载。请使用支持 WebGL 的浏览器，并通过本地 HTTP 服务打开。</div>
-  <script type="module" src="./app.mjs?v=9"></script>
+  <script type="module" src="./app.mjs?v=14"></script>
 </body>
 </html>

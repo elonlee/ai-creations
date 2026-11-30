@@ -22,6 +22,7 @@ python3 -m http.server 8765
 - **建造 / 购买**：在右侧购买家具。点击已拥有的家具，再点击房间地板，家具会移动到网格位置。初始的绿植和地毯也可以移动。
 - **社区浏览**：在地图上查看地点，在右侧邻居卡片点击“聊天”。关系值和社交状态会变化。
 - 在房间中拖动鼠标旋转视角，用滚轮或右下角按钮缩放。右下角也有旋转和重置视角按钮。
+- **背景音乐与互动音效**：右上角音乐条支持播放/暂停、切换三首轻松愉快的原创 Web Audio 音乐（《紫蓝巷的晨风》《街角阳光咖啡》《暖灯慢晚风》）与音量调节，音色会随昼夜时段自动变化；进行淋浴、翻书、画画、做饭、睡觉、泡茶、吃饭、走动与邻居聊天等互动时会同步播放对应的拟真音效，并轻柔避让背景音乐。
 
 互动会推进游戏内时间，同时逐渐消耗状态。精力或暖光币不足时，操作会显示原因，不会扣除资源。每次有效操作都会更新顶部货币、状态、技能或关系，并写入“最近发生”。
 
@@ -36,7 +37,9 @@ python3 -m http.server 8765
 在仓库根目录执行：
 
 ```sh
-node --test simulated-days/tests/game.test.mjs
+node --test simulated-days/tests/*.test.mjs
 node --check simulated-days/app.mjs
 node --check simulated-days/game.mjs
+node --check simulated-days/music.mjs
+node --check simulated-days/sfx.mjs
 ```
