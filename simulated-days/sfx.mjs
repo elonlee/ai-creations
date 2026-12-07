@@ -109,6 +109,7 @@ export function createActivitySfx(musicPlayer) {
   let cachedCtx = null;
   let buffers = null;
   let walkSide = -1;
+  let chat = null;
 
   function getReadyAudio() {
     if (!musicPlayer) return null;
@@ -750,8 +751,7 @@ export function createActivitySfx(musicPlayer) {
     const normalized = normalizeActivityKey(activity);
     if (normalized === currentActivity) return;
     currentActivity = normalized;
-    const shouldDuck = Boolean(normalized && ACTIVITY_SFX_META[normalized]?.duckMusic);
-    musicPlayer?.setDucking?.(shouldDuck);
+    updateDucking();
     if (!normalized) {
       stopRunning();
       return;
@@ -759,10 +759,31 @@ export function createActivitySfx(musicPlayer) {
     startActivityAudio(normalized);
   }
 
-  let chatDuckTimer = null;
+  function updateDucking() {
+    const activityDucking = Boolean(currentActivity && ACTIVITY_SFX_META[currentActivity].duckMusic);
+    musicPlayer?.setDucking?.(chat?.bus ? 0.22 : activityDucking);
+  }
+
+  function clearChat() {
+    if (!chat) return false;
+    const { bus, sources } = chat;
+    chat = null;
+    bus?.disconnect();
+    for (const source of sources) {
+      source.onended = null;
+      source.stop();
+      source.disconnect();
+    }
+    sources.clear();
+    return true;
+  }
+
+  function stopChatGreeting() {
+    if (clearChat()) updateDucking();
+  }
 
   function synthSpeechSyllable(audio, pitchHz, time, vowelIdx, formantScale, pan, gainPeak = 0.85) {
-    const { ctx, destination, buffers: bufs } = audio;
+    const { ctx, destination, buffers: bufs, trackSource } = audio;
     const vowel = VOWEL_FORMANTS[vowelIdx % VOWEL_FORMANTS.length];
     const dur = 0.115;
 
@@ -816,6 +837,8 @@ export function createActivitySfx(musicPlayer) {
     connectPan(ctx, bodyGain, destination, pan);
     glottal.start(time);
     fundamental.start(time);
+    trackSource(glottal);
+    trackSource(fundamental);
     glottal.stop(time + dur + 0.035);
     fundamental.stop(time + dur + 0.035);
 
@@ -835,11 +858,12 @@ export function createActivitySfx(musicPlayer) {
       puffHp.connect(puffGain);
       connectPan(ctx, puffGain, destination, pan);
       puff.start(time, Math.random() * 1.2, 0.03);
+      trackSource(puff);
     }
   }
 
   function playBubblePop(audio, pan = 0) {
-    const { ctx, destination } = audio;
+    const { ctx, destination, trackSource } = audio;
     const now = ctx.currentTime + 0.005;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
@@ -852,23 +876,38 @@ export function createActivitySfx(musicPlayer) {
     osc.connect(g);
     connectPan(ctx, g, destination, pan);
     osc.start(now);
+    trackSource(osc);
     osc.stop(now + 0.09);
   }
 
-  function runChatChatter(audio, neighborId, includeReply = true) {
+  function runChatChatter(session, audio, neighborId, includeReply) {
     const voice = NEIGHBOR_VOICES[neighborId] || NEIGHBOR_VOICES.nora;
     const miriVoice = NEIGHBOR_VOICES.miri;
     const { ctx } = audio;
     const now = ctx.currentTime + 0.015;
+    const bus = ctx.createGain();
+    session.bus = bus;
+    bus.connect(audio.destination);
 
-    playBubblePop(audio, -0.12);
+    function trackSource(source) {
+      session.sources.add(source);
+      source.onended = () => {
+        source.onended = null;
+        source.disconnect();
+        session.sources.delete(source);
+        if (chat === session && session.sources.size === 0) stopChatGreeting();
+      };
+    }
+    const chatAudio = { ...audio, destination: bus, trackSource };
+
+    playBubblePop(chatAudio, -0.12);
 
     // Neighbor's expressive multi-syllable chatter
     const neighborStart = now + 0.07;
     voice.ratios.forEach((ratio, idx) => {
       const t = neighborStart + idx * ((voice.stepMs + 12) / 1000);
       synthSpeechSyllable(
-        audio,
+        chatAudio,
         voice.baseHz * ratio,
         t,
         voice.vowels[idx] ?? idx,
@@ -879,13 +918,12 @@ export function createActivitySfx(musicPlayer) {
     });
 
     // Miri's cheerful response after a natural beat
-    let totalMs = 120 + voice.ratios.length * (voice.stepMs + 12);
     if (includeReply) {
       const replyStart = neighborStart + voice.ratios.length * ((voice.stepMs + 12) / 1000) + 0.16;
       miriVoice.ratios.forEach((ratio, idx) => {
         const t = replyStart + idx * ((miriVoice.stepMs + 12) / 1000);
         synthSpeechSyllable(
-          audio,
+          chatAudio,
           miriVoice.baseHz * ratio,
           t,
           miriVoice.vowels[idx] ?? idx,
@@ -894,47 +932,44 @@ export function createActivitySfx(musicPlayer) {
           0.78,
         );
       });
-      totalMs += 190 + miriVoice.ratios.length * (miriVoice.stepMs + 12);
     }
 
-    // Strongly duck BGM during chat chatter so speech is unmistakable
-    musicPlayer?.setDucking?.(0.22);
-    if (typeof window !== 'undefined') {
-      if (chatDuckTimer !== null) window.clearTimeout(chatDuckTimer);
-      chatDuckTimer = window.setTimeout(() => {
-        chatDuckTimer = null;
-        if (!currentActivity || !ACTIVITY_SFX_META[currentActivity]?.duckMusic) {
-          musicPlayer?.setDucking?.(false);
-        } else {
-          musicPlayer?.setDucking?.(true);
-        }
-      }, totalMs + 180);
-    }
-    return true;
+    updateDucking();
   }
 
   function playChatGreeting(neighborId = 'nora', { includeReply = true } = {}) {
+    clearChat();
     const audio = getReadyAudio();
-    if (audio) {
-      return runChatChatter(audio, neighborId, includeReply);
+    if (!audio && (musicPlayer?.getState()?.volume <= 0.005 ||
+      typeof musicPlayer?.unlockAudio !== 'function')) {
+      updateDucking();
+      return false;
     }
-    // Unlock audio graph on user click even if BGM is paused or not yet started
-    const st = musicPlayer?.getState?.();
-    if (st && st.volume <= 0.005) return false;
-    if (typeof musicPlayer?.unlockAudio === 'function') {
-      musicPlayer.unlockAudio().then(unlocked => {
-        if (!unlocked) return;
-        const live = getReadyAudio();
-        if (live) runChatChatter(live, neighborId, includeReply);
-      }).catch(() => {});
+
+    const session = { bus: null, sources: new Set() };
+    chat = session;
+    if (audio) {
+      runChatChatter(session, audio, neighborId, includeReply);
       return true;
     }
-    return false;
+
+    // Unlock audio graph on user click even if BGM is paused or not yet started
+    updateDucking();
+    musicPlayer.unlockAudio().then(unlocked => {
+      if (chat !== session) return;
+      const live = unlocked && getReadyAudio();
+      if (live) runChatChatter(session, live, neighborId, includeReply);
+      else stopChatGreeting();
+    }).catch(() => {
+      if (chat === session) stopChatGreeting();
+    });
+    return true;
   }
 
   const unsubscribe = musicPlayer?.subscribe?.(st => {
     if (st.volume <= 0.005) {
       stopRunning();
+      stopChatGreeting();
     } else if (currentActivity && runningActivity !== currentActivity) {
       startActivityAudio(currentActivity);
     }
@@ -942,12 +977,9 @@ export function createActivitySfx(musicPlayer) {
 
   function dispose() {
     stopRunning();
-    if (chatDuckTimer !== null && typeof window !== 'undefined') {
-      window.clearTimeout(chatDuckTimer);
-      chatDuckTimer = null;
-    }
+    clearChat();
     currentActivity = null;
-    musicPlayer?.setDucking?.(false);
+    updateDucking();
     unsubscribe?.();
   }
 
@@ -956,6 +988,7 @@ export function createActivitySfx(musicPlayer) {
     getActivity: () => currentActivity,
     isRunning: () => Boolean(runningActivity),
     playChatGreeting,
+    stopChatGreeting,
     dispose,
   };
 }

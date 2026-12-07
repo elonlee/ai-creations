@@ -19,7 +19,7 @@ import {
   clampAndSnapBuildPoint,
 } from './motion.mjs?v=7';
 import { createMusicPlayer } from './music.mjs?v=3';
-import { createActivitySfx } from './sfx.mjs?v=4';
+import { createActivitySfx } from './sfx.mjs?v=5';
 import { pickNeighborDialogue } from './dialogues.mjs?v=1';
 
 const $ = selector => document.querySelector(selector);
@@ -2028,6 +2028,11 @@ function renderNeighbors() {
 function updateSelectedNeighbor() {
   $$('.map-pin').forEach(button => button.classList.toggle('active', button.dataset.neighbor === selectedNeighbor));
 }
+function closeChatDialogue() {
+  const box = $('#chat-dialogue');
+  if (box) box.hidden = true;
+  activitySfx.stopChatGreeting();
+}
 function showChatDialogue(neighborId, { gainedNote = '', playSound = true } = {}) {
   const person = people[neighborId];
   const box = $('#chat-dialogue');
@@ -2062,13 +2067,15 @@ function showChatDialogue(neighborId, { gainedNote = '', playSound = true } = {}
   void box.offsetWidth;
   box.style.animation = '';
 
-  box.querySelector('.close-card')?.addEventListener('click', () => { box.hidden = true; });
+  box.querySelector('.close-card')?.addEventListener('click', closeChatDialogue);
   box.querySelector('.chat-dialogue-more')?.addEventListener('click', () => {
     showChatDialogue(neighborId, { gainedNote: '街角随聊 · 轻松聊聊紫蓝巷日常', playSound: true });
   });
 
   if (playSound) {
     activitySfx.playChatGreeting(neighborId, { includeReply: true });
+  } else {
+    activitySfx.stopChatGreeting();
   }
   return dialogue;
 }
@@ -2311,10 +2318,7 @@ function setMode(next) {
   for (const key of ['life','build','community']) $(`#${key}-panel`).hidden = key !== next;
   if (modeChanged) $('.right-rail').scrollTop = 0;
   $('#interaction-card').hidden = true; $('#placement-card').hidden = true;
-  if (next !== 'community') {
-    const chatBox = $('#chat-dialogue');
-    if (chatBox) chatBox.hidden = true;
-  }
+  if (next !== 'community') closeChatDialogue();
   $$('.hotspot').forEach(button => button.classList.remove('active'));
   selectedInteraction = null; selectedFurniture = null;
   if (next !== 'life') {

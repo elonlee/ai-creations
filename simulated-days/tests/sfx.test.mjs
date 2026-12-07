@@ -16,8 +16,7 @@ function createFakeAudioContext() {
     oscillators: 0,
     bufferSources: 0,
     filters: 0,
-    gains: 0,
-    stopped: 0,
+    sources: [],
   };
   const makeParam = (initial = 0) => ({
     value: initial,
@@ -28,9 +27,27 @@ function createFakeAudioContext() {
     cancelScheduledValues() {},
   });
   const connectable = () => ({
-    connect(target) { return target; },
-    disconnect() {},
+    outputs: new Set(),
+    connect(target) {
+      this.outputs.add(target);
+      return target;
+    },
+    disconnect() { this.outputs.clear(); },
   });
+  const makeSource = fields => {
+    const source = {
+      ...connectable(),
+      ...fields,
+      startTime: null,
+      stopTime: null,
+      onended: null,
+      start(time) { this.startTime = time; },
+      stop(time = 0) { this.stopTime = time; },
+      finish() { this.onended?.(); },
+    };
+    stats.sources.push(source);
+    return source;
+  };
 
   const ctx = {
     state: 'running',
@@ -44,7 +61,6 @@ function createFakeAudioContext() {
       };
     },
     createGain() {
-      stats.gains += 1;
       return { ...connectable(), gain: makeParam(1) };
     },
     createBiquadFilter() {
@@ -58,23 +74,17 @@ function createFakeAudioContext() {
     },
     createOscillator() {
       stats.oscillators += 1;
-      return {
-        ...connectable(),
+      return makeSource({
         type: 'sine',
         frequency: makeParam(440),
-        start() {},
-        stop() { stats.stopped += 1; },
-      };
+      });
     },
     createBufferSource() {
       stats.bufferSources += 1;
-      return {
-        ...connectable(),
+      return makeSource({
         buffer: null,
         loop: false,
-        start() {},
-        stop() { stats.stopped += 1; },
-      };
+      });
     },
     createStereoPanner() {
       return { ...connectable(), pan: makeParam(0) };
@@ -203,4 +213,105 @@ test('互动进行中会自动避让背景音乐，走动与空闲时不压低�
   assert.equal(sfx.isRunning(), false);
   assert.equal(fakeMusic.isDucked(), false);
   sfx.dispose();
+});
+
+test('连续换话题会停止并断开每轮旧音源，包括尚未开始的音节', () => {
+  const audio = createFakeAudioContext();
+  const music = createFakeMusicPlayer(audio);
+  const sfx = createActivitySfx(music);
+  let previousSources = [];
+
+  for (let i = 0; i < 4; i += 1) {
+    const nextIndex = audio.stats.sources.length;
+    assert.equal(sfx.playChatGreeting('nora'), true);
+    for (const source of previousSources) {
+      assert.ok(source.stopTime !== null && source.stopTime <= audio.ctx.currentTime);
+      assert.equal(source.outputs.size, 0);
+      assert.equal(source.onended, null);
+    }
+    assert.equal(music.getDuckLevel(), 0.22);
+    previousSources = audio.stats.sources.slice(nextIndex);
+    assert.ok(previousSources.some(source => source.startTime > audio.ctx.currentTime));
+    assert.ok(previousSources.every(source => source.outputs.size > 0));
+  }
+
+  sfx.stopChatGreeting();
+  assert.ok(previousSources.every(source => source.outputs.size === 0));
+  assert.equal(music.getDuckLevel(), 1);
+});
+
+test('多次点击等待音频解锁时，只播放最后一次请求', async () => {
+  const audio = createFakeAudioContext();
+  const music = createFakeMusicPlayer(audio);
+  const pending = [];
+  audio.ctx.state = 'suspended';
+  music.unlockAudio = () => new Promise(resolve => pending.push(resolve));
+  const sfx = createActivitySfx(music);
+
+  assert.equal(sfx.playChatGreeting('nora'), true);
+  assert.equal(sfx.playChatGreeting('jun'), true);
+  assert.equal(sfx.playChatGreeting('ellis', { includeReply: false }), true);
+  assert.equal(audio.stats.sources.length, 0);
+  assert.equal(music.getDuckLevel(), 1);
+
+  audio.ctx.state = 'running';
+  pending[1](true);
+  await Promise.resolve();
+  assert.equal(audio.stats.sources.length, 0);
+
+  pending[2](true);
+  await Promise.resolve();
+  const expectedSources = 1 + NEIGHBOR_VOICES.ellis.ratios.length * 3;
+  assert.equal(audio.stats.sources.length, expectedSources);
+  assert.equal(music.getDuckLevel(), 0.22);
+
+  pending[0](true);
+  await Promise.resolve();
+  assert.equal(audio.stats.sources.length, expectedSources);
+  sfx.dispose();
+});
+
+test('关闭对话、静音或销毁后，等待解锁的对话不会重新发声', async () => {
+  for (const cancel of [
+    sfx => sfx.stopChatGreeting(),
+    (sfx, music) => { music.setVolume(0); music.setVolume(0.6); },
+    sfx => sfx.dispose(),
+  ]) {
+    const audio = createFakeAudioContext();
+    const music = createFakeMusicPlayer(audio);
+    audio.ctx.state = 'suspended';
+    let resolveUnlock;
+    music.unlockAudio = () => new Promise(resolve => { resolveUnlock = resolve; });
+    const sfx = createActivitySfx(music);
+
+    assert.equal(sfx.playChatGreeting('nora'), true);
+    cancel(sfx, music);
+    audio.ctx.state = 'running';
+    resolveUnlock(true);
+    await Promise.resolve();
+
+    assert.equal(audio.stats.sources.length, 0);
+    assert.equal(music.getDuckLevel(), 1);
+    sfx.dispose();
+  }
+});
+
+test('音源自然结束后释放连接，并按当前互动恢复背景音乐音量', () => {
+  const audio = createFakeAudioContext();
+  const music = createFakeMusicPlayer(audio);
+  const sfx = createActivitySfx(music);
+
+  sfx.playChatGreeting('nora');
+  const [firstSource, ...otherSources] = audio.stats.sources;
+  sfx.setActivity('read');
+  firstSource.finish();
+  assert.equal(firstSource.outputs.size, 0);
+  assert.equal(firstSource.onended, null);
+  assert.equal(music.getDuckLevel(), 0.22);
+
+  for (const source of otherSources) source.finish();
+  assert.ok(otherSources.every(source => source.outputs.size === 0 && source.onended === null));
+  assert.equal(music.getDuckLevel(), 0.58);
+  sfx.setActivity(null);
+  assert.equal(music.getDuckLevel(), 1);
 });
